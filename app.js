@@ -15,9 +15,12 @@
   // Mỗi tài liệu ghi lần lượt; mạng chập chờn thì thử lại một lần, vẫn hỏng thì đưa màn hình về đúng dữ liệu trên máy chủ
   // bản trên máy chủ của mục đang ghi (bỏ dấu tick), để Thử lại không đè lên người khác
   const srv = code => { const [c, id] = code[1] === ':' ? [code[0] === 'a' ? 'angles' : 'types', code.slice(2)] : ['products', code], x = (SNAP[c].find(e => e[0] === id) || [])[1]; return x ? JSON.stringify({ ...x, shots: 0 }) : ''; };
-  const write = (code, fn, fail, again) => { const base = srv(code);
-    queue[code] = (queue[code] || Promise.resolve()).then(fn).catch(async e => { if (e && e.code !== 'unavailable') throw e; await new Promise(r => setTimeout(r, 700 + Math.random() * 600)); return fn(); }).then(() => { if (again) failed.delete(code); }, e => {
-      if (fail) fail(); resync(); const full = e && e.code === 'quota_exceeded', now = Date.now();
+  // Thay đổi đang chờ lưu: luôn phủ lên bản của máy chủ, để dấu tick không nhấp nháy khi mạng chậm hoặc khi người khác vừa lưu
+  const pend = new Map();
+  const hold = (code, d) => { const l = pend.get(code) || []; l.push(d); pend.set(code, l); return () => { l.splice(l.indexOf(d), 1); if (!l.length && pend.get(code) === l) pend.delete(code); }; };
+  const write = (code, fn, fail, again, data) => { let base = srv(code); const off = data ? hold(code, data) : () => { };
+    queue[code] = (queue[code] || Promise.resolve()).then(() => { base = srv(code); return fn(); }).catch(async e => { if (e && e.code !== 'unavailable') throw e; await new Promise(r => setTimeout(r, 700 + Math.random() * 600)); return fn(); }).then(() => { off(); if (again) failed.delete(code); }, e => {
+      off(); if (fail) fail(); resync(); const full = e && e.code === 'quota_exceeded', now = Date.now();
       if (again && !S.ro && !full) failed.set(code, [now, () => base && srv(code) !== base || !base && code[1] === ':' && srv(code) ? toast('Người khác vừa sửa mục này nên không lưu lại đè lên. Mở lại để xem bản mới.') : again()]); for (const [k, [t]] of failed) if (now - t > 12000) failed.delete(k);
       toast(S.ro ? 'Không lưu được: tài khoản này chỉ có quyền xem.' : full ? 'Không lưu được: bộ nhớ của trang đã đầy.' : `Chưa lưu được thay đổi vừa rồi. Kiểm tra mạng rồi ${failed.size ? 'thử lại' : 'bấm lại'}.`, failed.size ? 'Thử lại' : '', () => { const l = [...failed.values()]; failed.clear(); l.forEach(([, f]) => f()); refreshAll(); });
     });
@@ -47,10 +50,10 @@
   }
   const patchItem = (code, data, again) => { if (!db) return local.save(); write(code, () => db.doc('products/' + code).update(data).catch(e => { if (!(data.shots && fresh.has(code) && e && e.code === 'invalid_argument')) throw e; /* mã đang chờ tạo lại, lần tạo đó ghi luôn tick này */ }), () => { // tick hỏng của mã vừa tạo: bỏ khỏi màn hình để bấm lại là ghi lại
     const q = fresh.has(code) && S.items.get(code); if (q && q.shots) for (const k in data.shots || {}) if (q.shots[k] === data.shots[k]) delete q.shots[k];
-  }, again); };
-  const dropItem = code => { S.items.delete(code); fresh.delete(code); if (db) write(code, () => db.doc('products/' + code).delete(), null, () => dropItem(code)); else local.save(); };
-  const setAngle = (key, doc) => { if (doc) ANGLES.set(key, doc); else ANGLES.delete(key); ver++; if (db) write('a:' + key, () => doc ? db.doc('angles/' + key).set(doc) : db.doc('angles/' + key).delete(), null, () => setAngle(key, doc)); else local.save(); };
-  const setType = (id, doc) => { if (doc) TDOC.set(id, doc); else TDOC.delete(id); registerTypes([...TDOC.values()]); ver++; if (db) write('t:' + id, () => doc ? db.doc('types/' + id).set(doc) : db.doc('types/' + id).delete(), null, () => { setType(id, doc); if (S.at === 'mau-' + id) S.tmpl = id; }); else local.save(); };
+  }, again, data); };
+  const dropItem = code => { S.items.delete(code); fresh.delete(code); if (db) write(code, () => db.doc('products/' + code).delete(), null, () => dropItem(code), { gone: 1 }); else local.save(); };
+  const setAngle = (key, doc) => { if (doc) ANGLES.set(key, doc); else ANGLES.delete(key); ver++; if (db) write('a:' + key, () => doc ? db.doc('angles/' + key).set(doc) : db.doc('angles/' + key).delete(), null, () => setAngle(key, doc), { doc }); else local.save(); };
+  const setType = (id, doc) => { if (doc) TDOC.set(id, doc); else TDOC.delete(id); registerTypes([...TDOC.values()]); ver++; if (db) write('t:' + id, () => doc ? db.doc('types/' + id).set(doc) : db.doc('types/' + id).delete(), null, () => { setType(id, doc); if (S.at === 'mau-' + id) S.tmpl = id; }, { doc }); else local.save(); };
   const waiting = () => { if (S.mode !== 'wait') return false; toast('Đang kết nối dữ liệu, chờ một chút rồi bấm lại.'); return true; };
 
   // ---------- tiện ích ----------
@@ -450,15 +453,20 @@ Các id loại: ${T.map(t => t.id + '=' + t.n).join(', ')}. Các id chi tiết: 
   function useLocal(msg) { S.mode = 'local'; for (const [k, v] of Object.entries(local.read('wa-shots'))) if (goodItem(v)) S.items.set(k, v); for (const [k, v] of Object.entries(local.read('wa-angles'))) ANGLES.set(k, v); for (const [k, v] of Object.entries(local.read('wa-types'))) TDOC.set(k, v); registerTypes([...TDOC.values()]); ver++; note(msg); route(1); if (S.dlg) renderDlg(); }
   // Bản mới nhất nhận từ máy chủ, dùng để dựng màn hình và để quay về khi lưu hỏng
   const SNAP = { types: [], angles: [], products: [] };
+  const waitingDocs = (p, m) => { for (const [k, l] of pend) if (k.startsWith(p)) { const { doc } = l[l.length - 1], id = k.slice(2); if (doc) m.set(id, doc); else m.delete(id); } };
   const LOAD = {
     types() {
       TDOC.clear(); for (const [id, x] of SNAP.types) { const d = structuredClone(x); if (d && d.id === id && /^[a-z0-9]{2,20}$/.test(id) && !['ao', 'quan', 'khac'].includes(id)) TDOC.set(id, { ...d, n: String(d.n || ''), w: [0, 1, 2].includes(d.w) ? d.w : 2 }); }
-      registerTypes([...TDOC.values()]); ver++; if (S.view === 'mau') { const m = location.hash.match(/^#mau-(.+)$/); if (m && typeOk(TYPE[m[1]])) S.tmpl = m[1]; }
+      waitingDocs('t:', TDOC); registerTypes([...TDOC.values()]); ver++; if (S.view === 'mau') { const m = location.hash.match(/^#mau-(.+)$/); if (m && typeOk(TYPE[m[1]])) S.tmpl = m[1]; }
     },
-    angles() { ANGLES.clear(); for (const [id, x] of SNAP.angles) { const d = structuredClone(x); if (d && typeof d.id === 'string' && /^[A-Z]{1,3}\d{2,3}$/.test(d.id) && (!d.neu || GRPS[d.grp]) && id === angleKey(d.sc, d.id)) ANGLES.set(id, d); } ver++; },
+    angles() { ANGLES.clear(); for (const [id, x] of SNAP.angles) { const d = structuredClone(x); if (d && typeof d.id === 'string' && /^[A-Z]{1,3}\d{2,3}$/.test(d.id) && (!d.neu || GRPS[d.grp]) && id === angleKey(d.sc, d.id)) ANGLES.set(id, d); } waitingDocs('a:', ANGLES); ver++; },
     products() {
       const m = new Map(SNAP.products.map(([id, x]) => [id, structuredClone(x)]).filter(([, p]) => goodItem(p))); for (const p of m.values()) { delete p.ghost; delete p.guess; }
       for (const c of fresh) { const mine = S.items.get(c), got = m.get(c); if (mine && !got) m.set(c, mine); else if (mine) { got.shots = { ...got.shots, ...mine.shots }; for (const k of ['mau', 'main']) if (!got[k] && mine[k]) got[k] = mine[k]; } } // mã vừa tạo: giữ tick đang chờ lưu
+      for (const [c, l] of pend) if (c[1] !== ':') for (const d of l) {
+        if (d.gone) { if (!fresh.has(c)) m.delete(c); continue; }
+        const p = m.get(c), { shots, ...rest } = d; if (p) { Object.assign(p, structuredClone(rest)); if (shots) p.shots = { ...p.shots, ...shots }; }
+      }
       S.items = m;
     },
   };

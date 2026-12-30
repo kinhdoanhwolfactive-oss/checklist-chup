@@ -7,16 +7,20 @@
   const conf = window.WA_CFG || CFG; // WA_CFG: chỉ dùng khi chạy thử trên máy
 
   if (!(window.claude && window.claude.use) && !/claudeusercontent\.com$/.test(location.hostname) && conf.url && conf.key) {
-    const COLS = ['types', 'angles', 'products'], BUCKET = 'anh';
-    const load = () => new Promise((ok, no) => { const s = document.createElement('script'); s.src = LIB; s.integrity = SRI; s.crossOrigin = 'anonymous'; s.onload = ok; s.onerror = () => no(Error('lib')); document.head.append(s); });
+    const COLS = ['types', 'angles', 'products'], BUCKET = 'anh', KEEP = 'wa-dang-nhap';
+    const load = () => new Promise((ok, no) => { const s = document.createElement('script'); s.src = LIB; s.integrity = SRI; s.crossOrigin = 'anonymous'; const bad = () => { s.remove(); no(Error('lib')); }, t = setTimeout(bad, 15000); s.onload = () => { clearTimeout(t); ok(); }; s.onerror = bad; document.head.append(s); });
+    // Yêu cầu nào treo quá lâu thì bỏ để thử lại, không để trang đứng chờ mãi
+    const timed = (u, o = {}) => { const c = new AbortController(); setTimeout(() => c.abort(), /\/storage\//.test(String(u.url || u)) ? 60000 : 15000); if (o.signal) o.signal.addEventListener('abort', () => c.abort(), { once: true }); return fetch(u, { ...o, signal: c.signal }); };
     const pause = t => new Promise(r => setTimeout(r, t)), keep = async fn => { for (; ;) try { return await fn(); } catch { await pause(4000); } }; // mạng yếu thì thử mãi, trong lúc đó trang chưa cho tick
     const boot = keep(load).then(async () => {
-      const sb = window.supabase.createClient(conf.url, conf.key, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false, storageKey: 'wa-dang-nhap' } });
-      const { data } = await sb.auth.getSession(); return { sb, me: data.session ? data.session.user : null };
+      const sb = window.supabase.createClient(conf.url, conf.key, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false, storageKey: KEEP }, global: { fetch: timed } });
+      // Còn phiên cũ mà chưa gia hạn được vì mạng thì thử tiếp, đừng coi là đã đăng xuất
+      const again = () => location.reload(), me = await keep(async () => { const { data, error } = await sb.auth.getSession(); if (data.session) return data.session.user; if (!localStorage.getItem(KEEP)) return null; addEventListener('online', again); throw error || Error('session'); }); removeEventListener('online', again);
+      return { sb, me };
     });
 
     // ---------- lỗi: app.js chỉ phân biệt mạng chập chờn, kho đầy và không được phép ----------
-    const fail = (e, status) => { const m = String(e && e.message || ''), c = String(e && e.code || ''); throw { code: status === 0 || status >= 500 || /fetch|network|timed? ?out|load failed/i.test(m) ? 'unavailable' : /^53|quota|exceeded/i.test(c + m) ? 'quota_exceeded' : 'invalid_argument', message: m }; };
+    const fail = (e, status) => { const m = String(e && e.message || ''), c = String(e && e.code || ''); throw { code: c === 'P0002' ? 'invalid_argument' : /^(53100|25006)$/.test(c) || /quota|exceeded/i.test(m) ? 'quota_exceeded' : status === 0 || status >= 500 || /fetch|network|timed? ?out|abort|load failed/i.test(m) ? 'unavailable' : 'invalid_argument', message: m }; };
 
     // ---------- bản sao dữ liệu trên máy, luôn theo số phiên bản do máy chủ cấp ----------
     const store = Object.fromEntries(COLS.map(c => [c, { map: new Map(), subs: new Set() }]));
@@ -25,13 +29,13 @@
     let ready = false, waiting = null; // waiting: thay đổi tới trong lúc đang tải lại toàn bộ
     const emit = c => { if (ready) store[c].subs.forEach(f => f(snap(c))); };
     const put = r => { const m = store[r.col] && store[r.col].map, old = m && m.get(r.id); if (!m || old && old.rev >= r.rev) return false; m.set(r.id, { data: r.data, rev: r.rev }); return true; };
-    const apply = ch => { if (waiting) return waiting.push(ch); if (ch.gone) { if (store[ch.col] && store[ch.col].map.delete(ch.id)) emit(ch.col); } else if (put(ch)) emit(ch.col); };
+    const apply = ch => { if (waiting) waiting.push(ch); if (ch.gone) { if (store[ch.col] && store[ch.col].map.delete(ch.id)) emit(ch.col); } else if (put(ch)) emit(ch.col); };
 
     let sync = null, last = 0;
     async function reload(sb) { // tải lại tất cả: lúc mở trang, lúc nối lại mạng, lúc quay lại tab
       if (sync) return sync; waiting = [];
       sync = (async () => {
-        const rows = []; for (let i = 0; ; i += 1000) { const { data, error, status } = await sb.from('docs').select('col,id,data,rev').order('col').order('id').range(i, i + 999); if (error) fail(error, status); rows.push(...data); if (data.length < 1000) break; }
+        const rows = []; for (let from = -1; ;) { const { data, error, status } = await sb.from('docs').select('col,id,data,rev').gt('rev', from).order('rev').limit(1000); if (error) fail(error, status); rows.push(...data); if (data.length < 1000) break; from = data[data.length - 1].rev; } // lật trang theo số phiên bản nên có người xoá giữa chừng cũng không sót
         for (const c of COLS) store[c].map.clear(); rows.forEach(put); ready = true; last = Date.now();
       })().finally(() => { const l = waiting; waiting = null; sync = null; for (const ch of l) if (ch.gone) store[ch.col].map.delete(ch.id); else put(ch); COLS.forEach(emit); });
       return sync;
@@ -101,7 +105,7 @@
     document.querySelector('.bar').append(btn); document.body.append(box);
     boot.then(({ sb, me }) => {
       box.append(me ? accountForm(sb, me) : loginForm(sb)); btn.textContent = me ? 'Tài khoản' : 'Đăng nhập'; btn.hidden = false;
-      sb.auth.onAuthStateChange(ev => { if (ev === 'SIGNED_OUT' && me && !box.open) location.reload(); });
+      sb.auth.onAuthStateChange(ev => { if (ev !== 'SIGNED_OUT' || !me) return; if (box.open) box.addEventListener('close', () => location.reload(), { once: true }); else location.reload(); });
     });
   }
 }
