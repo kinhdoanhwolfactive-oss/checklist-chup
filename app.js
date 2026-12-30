@@ -83,7 +83,7 @@
   // Mã ảnh "s:tên" là ảnh mẫu có sẵn trong thư mục s/, còn lại là ảnh team tải lên
   // Ảnh có sẵn nằm trong tấm ghép: pic trả "s:tên" hoặc "p:tên", img() cắt đúng ô bằng background-position
   const CELL = {}; for (const k in ATLAS) ATLAS[k].names.forEach((n, i) => { const g = ATLAS[k].n, j = i % (g * g); CELL[k + ':' + n] = { f: `a/${k}${Math.floor(i / (g * g))}.webp`, g, x: j % g, y: Math.floor(j / g) }; });
-  const src = id => id.startsWith('s:') ? id : S.urls[id] || '/_blob/' + id;
+  const src = id => id.startsWith('s:') ? id : S.urls[id] || (window.claude && claude.photo ? claude.photo(id) : '/_blob/' + id);
   const okImg = x => typeof x === 'string' && /^(s:)?[\w.-]+$/.test(x);
   const imgsOf = s => (Array.isArray(s.imgs) ? s.imgs : []).filter(okImg);
   const nearOnly = s => { const l = imgsOf(s); return !l.length ? 2 : s.near && l.every(x => x.startsWith('s:')) ? 1 : 0; }; // 2: chưa có ảnh, 1: ảnh có sẵn chỉ gần đúng góc
@@ -469,7 +469,7 @@ Các id loại: ${T.map(t => t.id + '=' + t.n).join(', ')}. Các id chi tiết: 
     claude.use('assets').then(a => { assets = a; if (S.dlg) renderDlg(); if (a && S.view === 'mau') keepFocus(renderMau); });
     claude.use('user').then(async u => {
       if (!u) return; user = u; try { S.me = await u.id() || ''; } catch { }
-      try { if (await u.can('data.write') === false) { S.ro = true; note('Bạn đang ở chế độ xem. Nhờ chủ trang cấp quyền Editor để tick, thêm ảnh và sửa góc chụp.'); refreshAll(); } } catch { } showNames();
+      try { if (await u.can('data.write') === false) { S.ro = true; note(claude.viewNote || 'Bạn đang ở chế độ xem. Nhờ chủ trang cấp quyền Editor để tick, thêm ảnh và sửa góc chụp.'); refreshAll(); } } catch { } showNames();
     });
     const slow = setTimeout(() => note('Dữ liệu mở chậm hơn bình thường. Trang vẫn đang thử kết nối.'), 10000), got = await claude.use('db');
     if (!got) { clearTimeout(slow); return useLocal('Chưa đăng nhập hoặc không mở được dữ liệu chung. Dấu tick chỉ lưu trên trình duyệt này.'); }
