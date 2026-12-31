@@ -95,11 +95,11 @@ function pantsShots(p, kind, f) {
 function topShots(p, kind, f) {
   const tank = kind === 'tank', bra = kind === 'bra', crop = kind === 'crop', polo = kind === 'polo', jk = kind === 'jacket', long = kind === 'long' || jk;
   const s = [
-    { id: 'A01', n: 'Mặt trước toàn thân', khung: 'Từ cằm tới hết giày, không lấy mặt', may: 'Chính diện, ống kính ngang rốn, khoảng 100 cm', dang: 'Đứng thẳng, tay thả lỏng, vai cân', see: 'Logo ngực, hoạ tiết cân, gấu áo nằm ngang', set: 'fullA' },
+    { id: 'A01', n: 'Mặt trước toàn thân', khung: 'Từ đỉnh đầu tới hết giày, lấy cả mặt', may: 'Chính diện, ống kính ngang rốn, khoảng 100 cm', dang: 'Đứng thẳng, tay thả lỏng, vai cân, mặt tự nhiên', see: 'Rõ mặt mẫu, logo ngực, hoạ tiết cân, gấu áo nằm ngang', set: 'fullA' },
     { id: 'A02', n: 'Góc nghiêng 3/4', khung: 'Giống A01', may: 'Giữ nguyên máy, mẫu xoay 45°', dang: 'Tay gần máy đưa nhẹ ra sau để lộ sườn áo', see: 'Độ ôm ở ngực và eo, hoạ tiết nối ở sườn', set: 'fullA' },
-    { id: 'A03', n: 'Mặt sau toàn thân', khung: 'Từ gáy tới hết giày', may: 'Giữ nguyên máy, mẫu quay lưng', dang: 'Tóc dài buộc cao hoặc gạt trước, không che cổ áo', see: 'Chữ và hoạ tiết sau lưng đọc được trọn vẹn', set: 'fullA' },
+    { id: 'A03', n: 'Mặt sau toàn thân', khung: 'Từ đỉnh đầu tới hết giày', may: 'Giữ nguyên máy, mẫu quay lưng', dang: 'Tóc dài buộc cao hoặc gạt trước, không che cổ áo', see: 'Chữ và hoạ tiết sau lưng đọc được trọn vẹn', set: 'fullA' },
     { id: 'A04', n: 'Ngang 90°', khung: 'Giống A01', may: 'Giữ nguyên máy, mẫu xoay hẳn sang bên', dang: 'Tay gần máy gập nhẹ ra trước', see: long ? 'Độ dài tay áo, độ dài thân trước và sau' : 'Đường sườn, độ rộng nách, độ dài thân áo', set: 'fullA' },
-    { id: 'A05', n: 'Cận mặt trước', khung: bra ? 'Từ cằm tới rốn, áo chiếm khoảng 2/3 khung' : 'Từ cằm tới hông, áo chiếm khoảng 2/3 khung', may: 'Chính diện, ống kính ngang ngực', dang: 'Giữ dáng A01, vuốt phẳng thân áo trước khi bấm', see: 'Logo nét, hoạ tiết đủ, màu đúng mẫu thật', set: 'crop' },
+    { id: 'A05', n: 'Cận mặt trước', khung: bra ? 'Từ đỉnh đầu tới rốn, lấy cả mặt, áo chiếm khoảng nửa khung' : 'Từ đỉnh đầu tới hông, lấy cả mặt, áo chiếm khoảng nửa khung', may: 'Chính diện, ống kính ngang ngực', dang: 'Giữ dáng A01, vuốt phẳng thân áo trước khi bấm', see: 'Rõ mặt mẫu, logo nét, hoạ tiết đủ, màu đúng mẫu thật', set: 'crop' },
     { id: 'CT01', n: polo ? 'Cổ bẻ và nẹp áo' : jk ? 'Cổ đứng và vai' : bra ? 'Quai áo và vai' : 'Cổ và vai', khung: 'Từ cằm tới ngang ngực trên', may: 'Lệch 30°, ngang cổ áo', dang: polo ? 'Mở một nút hoặc nửa khoá, cổ áo đứng form' : jk ? 'Khoá kéo lên hai phần ba' : 'Hơi xoay vai để thấy đường ráp vai', see: polo ? 'Bản cổ, nẹp, nút hoặc khoá' : bra ? 'Bản quai, độ ôm, không hằn vai' : 'Viền cổ phẳng, đường ráp vai đều', chu: polo ? 'Cổ polo đứng form' : jk ? 'Cổ đứng chắn gió' : bra ? 'Quai áo chắc chắn' : 'Cổ áo ôm, không giãn', set: 'det' },
     { id: 'CT02', n: tank || bra ? 'Nách áo' : long ? 'Tay áo và cổ tay' : 'Tay áo', khung: tank || bra ? 'Vùng nách và sườn trên' : long ? 'Từ khuỷu tay tới bàn tay' : 'Từ vai tới khuỷu tay', may: 'Lệch 45° về phía tay áo', dang: tank || bra ? 'Tay gần máy đưa lên ngang vai' : long ? 'Tay gập ngang bụng, cổ tay hướng về máy' : 'Tay hơi rời thân để thấy bo tay', see: tank || bra ? 'Viền nách ôm, không cấn, không hở quá' : 'Bo tay, logo tay áo nếu có', chu: tank || bra ? 'Nách áo thoáng, không cấn' : long ? 'Tay dài ôm vừa' : 'Tay áo thoải mái', set: long ? 'crop' : 'det' },
     { id: 'CT03', n: 'Lưng và hoạ tiết', khung: 'Từ gáy tới thắt lưng', may: 'Chính diện sau lưng, ngang bả vai', dang: 'Hai tay hơi đưa ra trước để vải lưng phẳng', see: 'Chữ, hoạ tiết hoặc khe lưng rõ, không gãy nếp', chu: 'Tên hoạ tiết hoặc bộ sưu tập', set: 'crop' },
@@ -148,7 +148,7 @@ function clipList(kind, p) {
     ...(kind === 'lot' ? [] : [{ id: 'QV01', n: 'Đang vận động', khung: 'Nửa người có sản phẩm', may: 'Máy theo sát chuyển động', dang: 'Chạy tại chỗ hoặc lắc mạnh vài nhịp', see: 'Sản phẩm giữ đúng vị trí', set: 'vCham', mau: ['R01', 'A04'] }]),
     { id: 'QM02', n: 'Cảnh kết', khung: 'Sản phẩm ở giữa, chừa trống phía trên để chèn chữ', may: 'Máy đứng yên', dang: 'Giữ yên 3 giây', see: 'Đủ chỗ cho giá và nút mua', chu: 'Tên mã, giá, lời mời mua', set: 'vTinh', mau: ['A02', 'A01'] },
   ];
-  const quan = p === 1, vay = kind === 'skirt', hai = kind === 'two', it = vay ? 'váy' : quan ? 'quần' : 'áo', khung = quan ? 'Từ dưới ngực tới hết giày' : 'Từ cằm tới giữa đùi';
+  const quan = p === 1, vay = kind === 'skirt', hai = kind === 'two', it = vay ? 'váy' : quan ? 'quần' : 'áo', khung = quan ? 'Từ dưới ngực tới hết giày' : 'Từ đỉnh đầu tới giữa đùi, lấy cả mặt';
   return [
     { id: 'QM01', n: 'Mở đầu 3 giây', khung: 'Trọn người, mẫu lao vào khung ngay hình đầu tiên', may: 'Máy thấp ngang gối, lia theo mẫu', dang: 'Chạy vụt qua máy, hoặc bật nhảy rồi tiếp đất', see: `Có chuyển động ngay giây đầu, ${it} nằm giữa khung`, set: 'vCham', mau: ['R01', 'R02'] },
     { id: 'QT01', n: 'Đứng trước máy', khung, may: 'Chính diện, máy đứng yên', dang: 'Đứng thẳng, đổi trọng tâm chân một lần', see: `Form ${it} thật, màu đúng hàng thật`, set: 'vTinh', mau: ['A01', 'A05'], moi: 1 },
@@ -209,7 +209,7 @@ const ANGLES = new Map();
 const GRPS = { A: 'Ảnh chuẩn', CT: 'Ảnh chi tiết', V: 'Vận động trong studio', O: 'Bối cảnh thật' };
 const VGRPS = { QM: 'Mở đầu và kết', QT: 'Toàn thân', QC: 'Quay chi tiết', QV: 'Vận động trong studio', QO: 'Bối cảnh thật' };
 const baseOf = (p, colorName, main, clip) => clip ? baseClips(p, main) : baseShots(p, colorName, main);
-const EDITABLE = ['n', 'khung', 'may', 'dang', 'see', 'chu', 'so', 'link', 'imgs', 'wb', 'off'];
+const EDITABLE = ['n', 'khung', 'may', 'dang', 'see', 'chu', 'so', 'link', 'imgs', 'wb', 'off', 'o'];
 const wideOf = tid => ['ao', 'quan', 'khac'][TYPE[tid].p];
 
 // Loại đồ do team thêm, đổi tên, đổi chỗ hoặc xoá. doc: {id, n, w: 0 nam | 1 nữ | 2 phụ kiện, from, img, off, o: vị trí}
@@ -227,6 +227,10 @@ registerTypes([]);
 const angleKey = (scope, id) => scope + '_' + id;
 const layer = (shot, doc) => { if (!doc) return shot; const o = { ...shot }; for (const k of EDITABLE) if (doc[k] !== undefined) o[k] = doc[k]; return o; };
 
+// Vị trí sẵn trong nhóm, tính theo danh sách đủ chi tiết của loại đồ, nên mã ít chi tiết vẫn giữ đúng thứ tự. Góc team thêm đứng cuối nhóm.
+// Kéo đổi chỗ thì ghi o vào tài liệu của góc đó ở riêng loại đồ đang mở
+const RANK = {}, rankOf = (tid, id, clip) => { const t = TYPE[tid], k = `${t.kind}|${t.p}|${!!clip}`, r = RANK[k] ||= Object.fromEntries(baseOf({ t: tid, n: '', f: FEATS[t.p].map(f => f[0]) }, '', true, clip).map((x, i) => [x.id, (i + 1) * 1000])); return r[id] || 100000 + (+(String(id).match(/\d+$/) || [0])[0]) * 1000; };
+
 // Danh sách tấm (hoặc cảnh quay nếu clip) cho một màu của một mã, đã áp chỉnh sửa. all: giữ cả tấm đã xoá.
 function shotsFor(p, colorName = '', main = false, all = false, clip = false) {
   const f = new Set(p.f || []), scopes = [wideOf(p.t), p.t];
@@ -238,7 +242,7 @@ function shotsFor(p, colorName = '', main = false, all = false, clip = false) {
     s.push(x);
   }
   if (!all) s = s.filter(x => !x.off);
-  const g = Object.keys(clip ? VGRPS : GRPS); return s.map((x, i) => [x, i]).sort((a, b) => g.indexOf(a[0].grp) - g.indexOf(b[0].grp) || a[1] - b[1]).map(x => x[0]);
+  const g = Object.keys(clip ? VGRPS : GRPS); s = s.map(x => ({ ...x, o: Number.isFinite(x.o) ? x.o : rankOf(p.t, x.id, clip) })); return s.map((x, i) => [x, i]).sort((a, b) => g.indexOf(a[0].grp) - g.indexOf(b[0].grp) || a[0].o - b[0].o || a[1] - b[1]).map(x => x[0]);
 }
 
 // Thứ tự lên web: màu chính tối đa 10 tấm, màu còn lại 3 tấm. A01 luôn là ảnh đại diện.

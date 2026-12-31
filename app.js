@@ -148,7 +148,7 @@
   // ---------- trang một mã ----------
   const CK = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.6 4.6L19 7.5" stroke-linecap="round" stroke-linejoin="round"/></svg>';
   const HINT = { A: 'Nền trắng, không lấy mặt, giữ giống nhau giữa các mã', CT: 'Chừa trống một góc để chèn chữ', V: 'Nền trắng, được lấy mặt', O: 'Chỉ chụp ở màu chính', QM: 'Chỉ quay ở màu chính. Ba giây đầu quyết định người ta có xem tiếp không', QT: 'Nền trắng, máy dọc 9:16', QC: 'Mỗi cảnh một chi tiết, quay cận', QV: 'Quay 100 hình/giây để chiếu chậm được', QO: 'Chỉ quay ở màu chính' };
-  const hint = (g, tid) => g === 'A' && TYPE[tid].p === 2 ? 'Nền trắng, chụp rời, giữ giống nhau giữa các mã' : HINT[g];
+  const hint = (g, tid) => { const p = TYPE[tid].p; return g === 'A' ? ['Nền trắng, áo phải lấy cả mặt, giữ giống nhau giữa các mã', HINT.A, 'Nền trắng, chụp rời, giữ giống nhau giữa các mã'][p] : g === 'QT' && !p ? HINT.QT + ', áo phải lấy cả mặt' : HINT[g]; };
   const imBox = s => { const im = imgsOf(s); return im.length ? img(src(im[0]), 'Ảnh mẫu: ' + s.n) : '<span>Chưa có ảnh mẫu</span>'; };
   function shotTile(p, s, c, web) {
     const v = val(p, c, s);
@@ -211,7 +211,7 @@
   const vgo = d => { const x = ctx(); if (!x || !S.vw) return; const i = x.shots.findIndex(s => s.id === S.vw.id) + d; if (x.shots[i]) { S.vw = { id: x.shots[i].id, pic: 0 }; renderVw(); } };
 
   // ---------- xem full ảnh, phóng to nhỏ ----------
-  let GOC = null; const goc = () => GOC ||= fetch('goc.json?v=3').then(r => r.json()).catch(() => { GOC = null; return {}; }); // tên ảnh có sẵn -> file gốc đầy đủ trên wolfactive.vn
+  let GOC = null; const goc = () => GOC ||= fetch('goc.json?v=4').then(r => r.json()).catch(() => { GOC = null; return {}; }); // tên ảnh có sẵn -> file gốc đầy đủ trên wolfactive.vn
   const Z = { k: 1, x: 0, y: 0, w: 0, h: 0, W: 0, H: 0, r: 1, at: new Map(), tap: 0 }, clamp = (v, a, b) => Math.min(b, Math.max(a, v));
   const zput = () => { const mx = Math.max(0, (Z.w * Z.k - Z.W) / 2), my = Math.max(0, (Z.h * Z.k - Z.H) / 2); Z.x = clamp(Z.x, -mx, mx); Z.y = clamp(Z.y, -my, my); $('#lbz').style.transform = `translate(calc(-50% + ${Z.x}px),calc(-50% + ${Z.y}px)) scale(${Z.k})`; $('#lbs').classList.toggle('big', Z.k > 1); const p = $('#lbp'); if (p) p.textContent = Math.round(Z.k * 100) + '%'; };
   const zfit = () => { const s = $('#lbs').getBoundingClientRect(); Z.W = s.width; Z.H = s.height; Z.w = Math.min(Z.W, Z.H * Z.r); Z.h = Z.w / Z.r; $('#lbz').style.width = Z.w + 'px'; $('#lbz').style.height = Z.h + 'px'; zput(); };
@@ -251,12 +251,12 @@
     const s = t ? shotsFor(demoOf(t.id), '', true, true, clip) : [], on = s.filter(x => !x.off), need = clip ? 0 : on.filter(nearOnly).length, off = s.filter(x => x.off);
     const tile = x => { const d = ANGLES.get(angleKey(t.id, x.id)) || ANGLES.get(angleKey(wideOf(t.id), x.id)), n = imgsOf(x).length, id = esc(x.id), nm = esc(x.n);
       return `<article class="shot${x.off ? ' hid' : ''}" ${x.off ? '' : `data-drop="${id}"`}><button class="im" data-a="full" data-id="${id}" data-k="im-${id}" aria-label="${n ? 'Xem full ảnh' : 'Chưa có ảnh mẫu,'} ${nm}">${imBox(x)}</button>${S.ro || x.off ? '' : `<div class="tl">${assets ? `<label title="Thêm ảnh">${ico('cam')}<input aria-label="Thêm ảnh cho ${nm}" ${FILE} multiple data-addp="${id}"></label>` : ''}<button data-a="editshot" data-id="${id}" data-k="es-${id}" title="Sửa ${goc}" aria-label="Sửa ${goc} ${nm}">${ico('pen')}</button><button data-a="delshot" data-id="${id}" data-k="dl-${id}" title="Xoá ${goc}" aria-label="Xoá ${goc} ${nm}">${ico('bin')}</button></div>`}
-        <h4>${nm}</h4><p class="m">${id}${n > 1 ? `, ${n} ảnh` : ''}${x.need ? `. Chỉ hiện khi có ${esc(featName(x.need).toLowerCase())}` : ''}</p>${x.see && clip ? `<p class="m">${esc(x.see)}</p>` : ''}${nearOnly(x) && !x.off && !S.ro && !clip ? `<p class="m need">${nearOnly(x) === 2 ? 'Chưa có ảnh mẫu' : 'Cần ảnh đúng góc hơn'}</p>` : ''}${linkOf(x)}${d && d.at ? `<p class="m">${d.neu ? 'Thêm' : 'Sửa'} ${day(d.at)}<span data-by="${esc(d.by || '')}"></span></p>` : ''}
+        <h4>${nm}</h4><p class="m">${id}${n > 1 ? `, ${n} ảnh` : ''}${x.need ? `. Chỉ hiện khi có ${esc(featName(x.need).toLowerCase())}` : ''}</p>${x.see && clip ? `<p class="m">${esc(x.see)}</p>` : ''}${nearOnly(x) && !x.off && !S.ro && !clip ? `<p class="m need">${nearOnly(x) === 2 ? 'Chưa có ảnh mẫu' : 'Cần ảnh đúng góc hơn'}</p>` : ''}${linkOf(x)}${d && d.at && !moved(d) ? `<p class="m">${d.neu ? 'Thêm' : 'Sửa'} ${day(d.at)}<span data-by="${esc(d.by || '')}"></span></p>` : ''}
         ${x.off && !S.ro ? `<div class="row"><button class="lk" data-a="unhide" data-w="0" data-id="${id}" data-k="uh-${id}">Khôi phục</button>${(ANGLES.get(angleKey(wideOf(t.id), x.id)) || {}).off ? `<button class="lk" data-a="unhide" data-w="1" data-id="${id}" data-k="uw-${id}">Khôi phục ở ${allName(t.id)}</button>` : ''}${x.neu && x.sc === t.id ? `<button class="lk red" data-a="killshot" data-id="${id}" data-k="ks-${id}">Xoá hẳn</button>` : ''}</div>` : ''}</article>`; };
     const ms = t ? maOf(t) : [], run = ms.filter(p => S.items.has(p.c)).length, G = clip ? VGRPS : GRPS;
     $('#v-mau').innerHTML = `<div class="top"><div class="tabs" role="group" aria-label="Nhóm đồ">${SEX.map((n, i) => `<button data-a="sex" data-v="${i}" data-k="sex-${i}" aria-pressed="${+S.sex === i}">${n}</button>`).join('')}</div>${sizeCtl()}</div>
       <div class="strip"><button class="ar" data-a="slide" data-d="-1" data-k="ar-a" aria-label="Cuộn sang trái" hidden>←</button><div class="types" role="group" aria-label="Loại đồ">${l.map(x => { const u = typePic(x.id); return `<div class="ty" data-ty="${esc(x.id)}" data-drop="ty:${esc(x.id)}"><button data-go="${pre()}${esc(x.id)}" data-k="ty-${esc(x.id)}" aria-pressed="${x === t}" ${S.ro ? '' : 'title="Kéo để đổi chỗ. Thả ảnh vào để đổi ảnh bìa."'}><span class="im">${img(u)}</span>${esc(x.n)}</button>${zm(u, fullName(x))}</div>`; }).join('')}${S.ro ? '' : `<div class="ty new" data-drop="ty+"><button data-a="newtype" data-k="newtype"><span class="im"><span class="plus" aria-hidden="true">+</span></span>Thêm loại đồ</button></div>`}</div><button class="ar" data-a="slide" data-d="1" data-k="ar-b" aria-label="Cuộn sang phải" hidden>→</button></div>
-      ${t ? `<div class="hd"><div><h2>${esc(fullName(t))}</h2><p>${S.ro ? `Ảnh mẫu và hướng dẫn cho từng ${goc}. Bấm vào ảnh để xem full.` : 'Bấm vào ảnh để xem full. Nút trên ảnh để thêm ảnh, sửa hoặc xoá. ' + (window.matchMedia && matchMedia('(hover:none)').matches ? 'Nhấn giữ ảnh trên thanh rồi kéo để đổi chỗ.' : 'Kéo ảnh trên thanh để đổi chỗ.')}${need ? ` ${need} góc cần thêm ảnh mẫu đúng góc.` : ''}</p></div>${S.ro ? '' : `<div class="row"><button data-a="edittype" data-k="edittype">Sửa loại đồ</button><button class="red" data-a="deltype" data-k="deltype">Xoá loại đồ</button></div>`}</div>
+      ${t ? `<div class="hd"><div><h2>${esc(fullName(t))}</h2><p>${S.ro ? `Ảnh mẫu và hướng dẫn cho từng ${goc}. Bấm vào ảnh để xem full.` : 'Bấm vào ảnh để xem full. Nút trên ảnh để thêm ảnh, sửa hoặc xoá. ' + (window.matchMedia && matchMedia('(hover:none)').matches ? 'Nhấn giữ ảnh rồi kéo để đổi chỗ.' : 'Kéo ảnh để đổi chỗ.')}${need ? ` ${need} góc cần thêm ảnh mẫu đúng góc.` : ''}</p></div>${S.ro ? '' : `<div class="row"><button data-a="edittype" data-k="edittype">Sửa loại đồ</button><button class="red" data-a="deltype" data-k="deltype">Xoá loại đồ</button></div>`}</div>
       ${Object.entries(G).map(([g, n]) => { const l = on.filter(x => x.grp === g); return l.length || !S.ro ? `<section class="g"><div class="hd"><div><h3>${n}</h3><p>${hint(g, t.id)}</p></div></div><div class="shots">${l.map(tile).join('')}${S.ro ? '' : `<article class="shot add" data-drop="+${g}"><button class="im" data-a="addshot" data-g="${g}" data-k="add-${g}"><span><span class="plus" aria-hidden="true">+</span>Thêm ${goc}</span></button></article>`}</div></section>` : ''; }).join('')}
       <details class="ma" id="ma" ${S.openMa ? 'open' : ''}><summary data-k="ma">Tick theo từng mã: ${ms.length} mã ${esc(low(t.id))}${run ? `, ${run} mã đang làm` : ''}</summary>${S.openMa ? `<div class="shop">${S.ro ? '' : `<div class="pd new"><button class="go" data-a="newsp" data-k="newsp"><span class="im"><span class="plus" aria-hidden="true">+</span></span><b>Thêm mã</b><span class="nm">Mã mới chưa có trên web</span></button></div>`}${ms.map(pdCard).join('')}</div>` : ''}</details>
       ${off.length ? `<section class="g"><div class="hd"><div><h3>${clip ? 'Cảnh' : 'Góc'} đã xoá</h3><p>Không hiện trong danh sách ${clip ? 'quay' : 'chụp'}, khôi phục lại lúc nào cũng được</p></div></div><div class="shots">${off.map(tile).join('')}</div></section>` : ''}
@@ -266,17 +266,33 @@
   const tMark = id => { const d = TDOC.get(id); return d ? d.at + '|' + d.by : ''; }, LATE = 'Người khác vừa sửa loại đồ này nên không hoàn tác được.';
   function arrows() { const r = $('.types'), a = $$('.strip .ar'); if (!r || a.length < 2) return; a[0].hidden = r.scrollLeft < 4; a[1].hidden = r.scrollLeft + r.clientWidth > r.scrollWidth - 4; }
 
-  // ---------- kéo thả loại đồ trên thanh ----------
+  // ---------- kéo thả: loại đồ trên thanh, và các góc trong từng nhóm hình ----------
   // Chuột thì kéo ngay, màn hình cảm ứng thì nhấn giữ một chút rồi kéo để vẫn vuốt cuộn được
   let dg = null, eat = 0;
-  const others = () => $$('.types .ty[data-ty]').filter(x => x !== dg.it);
-  function lift() { const r = dg.it.querySelector('.im'), b = r.getBoundingClientRect(), g = r.cloneNode(true); S.drag = dg.id; Object.assign(g.style, { width: b.width + 'px', height: b.height + 'px' }); g.classList.add('ghost'); document.body.append(g); dg.g = g; dg.lx = dg.px; dg.ly = dg.py; dg.dx = b.width / 2; dg.dy = b.height / 2; dg.was = $$('.types .ty[data-ty]').map(x => x.dataset.ty).join(); dg.it.classList.add('lift'); document.body.classList.add('dragging'); if (dg.touch && navigator.vibrate) navigator.vibrate(12); place(); edge(); }
-  function place() { dg.g.style.transform = `translate(${dg.px - dg.dx}px,${dg.py - dg.dy}px)`; const nx = others().find(x => { const b = x.getBoundingClientRect(); return dg.px < b.left + b.width / 2; }) || $('.types .new') || null; if (nx !== dg.it.nextElementSibling) $('.types').insertBefore(dg.it, nx); }
-  function edge() { if (!dg || !dg.g) return; dg.far ||= !dg.touch || Math.hypot(dg.px - dg.lx, dg.py - dg.ly) > 10; const r = $('.types'), b = r.getBoundingClientRect(), v = !dg.far ? 0 : dg.px < b.left + 70 ? dg.px - b.left - 70 : dg.px > b.right - 70 ? dg.px - b.right + 70 : 0; if (v) { const x = r.scrollLeft; r.scrollLeft += clamp(v / 5, -16, 16); if (r.scrollLeft !== x) place(); } requestAnimationFrame(edge); }
+  const TY = '.types .ty[data-ty]', TILE = '#v-mau .shots .shot[data-drop]:not(.add)', keyOf = e => e.dataset.ty || e.dataset.drop, cells = d => [...d.box.children].filter(x => x.matches(d.goc ? TILE : TY)), keysOf = d => cells(d).map(keyOf);
+  const grab = e => { if (!e.target.closest) return null; const it = e.target.closest(TY + ',' + TILE); if (!it || e.target.closest('.zm,.tl,a,.lk')) return null; return { it, id: keyOf(it), box: it.parentNode, goc: it.matches(TILE) }; };
+  function lift() { const r = dg.it.querySelector('.im'), b = r.getBoundingClientRect(), g = r.cloneNode(true); S.drag = dg.id; Object.assign(g.style, { width: b.width + 'px', height: b.height + 'px' }); g.classList.add('ghost'); document.body.append(g); dg.g = g; dg.lx = dg.px; dg.ly = dg.py; dg.dx = b.width / 2; dg.dy = b.height / 2; dg.was = keysOf(dg).join(); dg.it.classList.add('lift'); document.body.classList.add('dragging'); if (dg.touch && navigator.vibrate) navigator.vibrate(12); place(); edge(); }
+  function place() {
+    dg.g.style.transform = `translate(${dg.px - dg.dx}px,${dg.py - dg.dy}px)`; const it = dg.it, box = dg.box, l = cells(dg).filter(x => x !== it), end = [...box.children].find(x => x.matches('.new,.add')) || null;
+    if (!dg.goc) { const nx = l.find(x => { const b = x.getBoundingClientRect(); return dg.px < b.left + b.width / 2; }) || end; if (nx !== it.nextElementSibling) box.insertBefore(it, nx); return; }
+    const hit = x => { const b = x.getBoundingClientRect(); return dg.px >= b.left && dg.px <= b.right && dg.py >= b.top && dg.py <= b.bottom; }; // lưới: đi vào ô nào thì chiếm chỗ ô đó, ra khỏi nhóm thì đứng yên
+    if (end && hit(end)) { if (it.nextElementSibling !== end) box.insertBefore(it, end); return; } const x = l.find(hit); if (x) box.insertBefore(it, it.compareDocumentPosition(x) & 4 ? x.nextElementSibling : x);
+  }
+  function edge() { // tới gần mép thì tự cuộn: thanh loại đồ cuộn ngang, lưới góc cuộn cả trang
+    if (!dg || !dg.g) return; dg.far ||= !dg.touch || Math.hypot(dg.px - dg.lx, dg.py - dg.ly) > 10; const near = (p, a, b) => !dg.far ? 0 : p < a + 70 ? p - a - 70 : p > b - 70 ? p - b + 70 : 0;
+    if (dg.goc) { const v = near(dg.py, 40, innerHeight), y = scrollY; if (v) { scrollBy(0, clamp(v / 5, -16, 16)); if (scrollY !== y) place(); } }
+    else { const r = dg.box, b = r.getBoundingClientRect(), v = near(dg.px, b.left, b.right), x = r.scrollLeft; if (v) { r.scrollLeft += clamp(v / 5, -16, 16); if (r.scrollLeft !== x) place(); } } requestAnimationFrame(edge);
+  }
   function dropType(keep) {
     if (!dg) return; clearTimeout(dg.t); const d = dg; if (!d.g) { dg = null; return; }
-    d.g.remove(); d.it.classList.remove('lift'); document.body.classList.remove('dragging'); eat = 1; setTimeout(() => eat = 0, 60); const now = $$('.types .ty[data-ty]').map(x => x.dataset.ty); dg = null; S.drag = null;
-    if (keep && now.join() !== d.was) placeType(d.id, now); else if (S.late || !keep) renderMau(); S.late = 0;
+    d.g.remove(); d.it.classList.remove('lift'); document.body.classList.remove('dragging'); eat = 1; setTimeout(() => eat = 0, 60); const now = keysOf(d); dg = null; S.drag = null;
+    if (keep && now.join() !== d.was) (d.goc ? placeShot : placeType)(d.id, now); else if (S.late || !keep) renderMau(); S.late = 0;
+  }
+  // Đổi chỗ một góc trong nhóm của nó, chỉ ở loại đồ đang mở. Trang tick theo mã và khung chụp cũng theo thứ tự này
+  function placeShot(id, ids) {
+    if (waiting()) return renderMau(); const tid = S.tmpl, at = Object.fromEntries(shotsFor(demoOf(tid), '', true, true, !!S.clip).map(x => [x.id, x])), i = ids.indexOf(id), a = at[ids[i - 1]], b = at[ids[i + 1]]; if (ids.some(x => !at[x])) return renderMau();
+    const o = a && b ? (a.o + b.o) / 2 : a ? a.o + 1000 : b ? b.o - 1000 : 0, put = (x, v) => { const k = angleKey(tid, x); return [k, { ...(ANGLES.get(k) || { id: x, sc: tid }), ...who(), o: v }]; };
+    applyAngles(a && b && !(o > a.o + 1e-6 && o < b.o - 1e-6) ? ids.map((x, n) => put(x, (n + 1) * 1000)) : [put(id, o)], `Đã đổi chỗ ${at[id].n}.`);
   }
   // Chỉ ghi vị trí của loại vừa kéo, nên hai người cùng sắp xếp không đè nhau. Hết khe giữa hai loại thì đánh số lại cả thanh
   function placeType(id, ids) {
@@ -285,13 +301,13 @@
     if (a && b && !(o > a.o + 1e-6 && o < b.o - 1e-6)) ids.forEach((x, n) => { put(x, (n + 1) * 1000); done.push(x); }); else put(id, o);
     refreshAll(); const mark = tMark(id); toast(`Đã đổi chỗ ${low(id)}.`, 'Hoàn tác', () => { if (tMark(id) !== mark) return toast(LATE); for (const x of new Set(done)) { const was = old.get(x), now = TDOC.get(x); if (now) { const n = { ...now, ...who() }; if (was && Number.isFinite(was.o)) n.o = was.o; else delete n.o; setType(x, n); } } refreshAll(); });
   }
-  document.addEventListener('pointerdown', e => { const it = e.target.closest && e.target.closest('.types .ty[data-ty]'); if (!it || dg || S.ro || e.button || e.target.closest('.zm')) return; dg = { it, id: it.dataset.ty, x: e.clientX, y: e.clientY, px: e.clientX, py: e.clientY, pid: e.pointerId, touch: e.pointerType !== 'mouse' }; if (dg.touch) dg.t = setTimeout(() => dg && !dg.g && lift(), 350); });
+  document.addEventListener('pointerdown', e => { if (dg || S.ro || e.button) return; const it = grab(e); if (!it) return; dg = { ...it, x: e.clientX, y: e.clientY, px: e.clientX, py: e.clientY, pid: e.pointerId, touch: e.pointerType !== 'mouse' }; if (dg.touch) dg.t = setTimeout(() => dg && !dg.g && lift(), 350); });
   document.addEventListener('pointermove', e => { if (!dg || e.pointerId !== dg.pid) return; dg.px = e.clientX; dg.py = e.clientY; if (dg.g) return place(); const far = Math.hypot(e.clientX - dg.x, e.clientY - dg.y); if (dg.touch) { if (far > 10) dropType(0); } else if (far > 6) lift(); });
   document.addEventListener('pointerup', e => { if (dg && e.pointerId === dg.pid) dropType(1); }); document.addEventListener('pointercancel', e => { if (dg && e.pointerId === dg.pid) dropType(0); });
   document.addEventListener('touchmove', e => { if (dg && dg.g) e.preventDefault(); }, { passive: false });
-  document.addEventListener('contextmenu', e => { if (dg && dg.touch) e.preventDefault(); }); document.addEventListener('dragstart', e => { if (e.target.closest && e.target.closest('.types,#lb')) e.preventDefault(); });
+  document.addEventListener('contextmenu', e => { if (dg && dg.touch) e.preventDefault(); }); document.addEventListener('dragstart', e => { if (e.target.closest && e.target.closest('.types,.shots,#lb')) e.preventDefault(); });
   document.addEventListener('click', e => { if (eat) { eat = 0; e.stopPropagation(); e.preventDefault(); } }, true);
-  document.addEventListener('keydown', e => { if (e.key === 'Escape' && dg && dg.g) { e.preventDefault(); return dropType(0); } const it = e.altKey && /^Arrow(Left|Right)$/.test(e.key) && !S.ro && e.target.closest && e.target.closest('.types .ty[data-ty]'); if (!it) return; e.preventDefault(); const ids = $$('.types .ty[data-ty]').map(x => x.dataset.ty), i = ids.indexOf(it.dataset.ty), j = i + (e.key === 'ArrowRight' ? 1 : -1); if (!ids[j]) return; [ids[i], ids[j]] = [ids[j], ids[i]]; placeType(it.dataset.ty, ids); });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && dg && dg.g) { e.preventDefault(); return dropType(0); } const it = e.altKey && /^Arrow(Left|Right)$/.test(e.key) && !S.ro && e.target.closest && e.target.closest(TY + ',' + TILE); if (!it || dg) return; e.preventDefault(); const d = { box: it.parentNode, goc: it.matches(TILE) }, ids = keysOf(d), i = ids.indexOf(keyOf(it)), j = i + (e.key === 'ArrowRight' ? 1 : -1); if (!ids[j]) return; [ids[i], ids[j]] = [ids[j], ids[i]]; (d.goc ? placeShot : placeType)(keyOf(it), ids); });
 
   const EN = { short: 'running shorts', two: '2 in 1 running shorts', belt: 'running shorts belt', tight: 'running tights', jog: 'training joggers', skirt: 'running skirt', tee: 'running t-shirt', tank: 'running singlet', polo: 'golf polo', long: 'long sleeve running top', jacket: 'running jacket', bra: 'sports bra' };
   function refs(t) { if (S.clip) { const v = encodeURIComponent(((t.w === 1 ? "women's " : t.w === 2 ? '' : "men's ") + (EN[t.kind] || 'running accessories')) + ' commercial'); return `<section class="g"><div class="hd"><div><h3>Xem clip của hãng khác</h3><p>Mở trang tìm kiếm để tham khảo cách mở đầu, góc máy và nhịp dựng</p></div></div><div class="row">${[['TikTok', 'https://www.tiktok.com/search?q='], ['YouTube', 'https://www.youtube.com/results?search_query=']].map(([n, u]) => `<a class="lk" style="margin-inline-end:18px" href="${u}${v}" target="_blank" rel="noopener">${n}</a>`).join('')}</div></section>`; } const q = encodeURIComponent(((t.w === 1 ? "women's " : t.w === 2 ? '' : "men's ") + (EN[t.kind] || 'running accessories'))); return `<section class="g"><div class="hd"><div><h3>Xem cách chụp của hãng khác</h3><p>Mở trang tìm kiếm của hãng để tham khảo góc máy và bố cục</p></div></div><div class="row">${[['Nike', 'https://www.nike.com/w?q='], ['Adidas', 'https://www.adidas.com/us/search?q='], ['Under Armour', 'https://www.underarmour.com/en-us/search/?q='], ['Gymshark', 'https://www.gymshark.com/search?q=']].map(([n, u]) => `<a class="lk" style="margin-inline-end:18px" href="${u}${q}" target="_blank" rel="noopener">${n}</a>`).join('')}</div></section>`; }
@@ -309,6 +325,7 @@
   const autoWeb = (tid, id) => !isClip(id) && webOrder(demoOf(tid), shotsFor(demoOf(tid), '', true, true).map(x => x.id === id ? { ...x, wb: undefined } : x), true).includes(id);
   const stamp = (tid, id) => [tid, wideOf(tid)].map(sc => (ANGLES.get(angleKey(sc, id)) || {}).at || 0).join();
   const META = ['id', 'sc', 'at', 'by'];
+  const moved = d => d && !d.neu && Object.keys(d).every(k => k === 'o' || META.includes(k)); // tài liệu chỉ ghi vị trí
   const tidy = d => d && (d.neu || Object.keys(d).some(k => !META.includes(k))) ? d : null;
   const who = () => ({ at: Date.now(), by: S.me || '' });
   function applyAngles(changes, msg, taken) {
@@ -349,7 +366,7 @@
   function openShot(id, grp) {
     const tid = S.tmpl; let a;
     if (id) {
-      const x = findShot(tid, id); if (!x || S.ro) return; const hasT = ANGLES.has(angleKey(tid, id)), hasW = ANGLES.has(angleKey(wideOf(tid), id));
+      const x = findShot(tid, id); if (!x || S.ro) return; const hasT = ANGLES.has(angleKey(tid, id)) && !moved(ANGLES.get(angleKey(tid, id))), hasW = ANGLES.has(angleKey(wideOf(tid), id));
       a = { kind: 'goc', tid, id, neu: x.neu ? 1 : 0, src: x.sc || '', grp: x.grp, need: x.need, wide: 0, wideOk: x.neu || canWide(tid, id) ? 1 : 0, hasT: hasT && (!x.neu || x.sc !== tid) ? 1 : 0, hasW: !x.neu && hasW ? 1 : 0, at: stamp(tid, id), v: pickVals(x) }; if (a.v.wb === undefined) a.v.wb = autoWeb(tid, id) ? 1 : 0;
     } else {
             a = { kind: 'goc', tid, id: nextId(grp), neu: 1, fresh: 1, src: '', grp, need: '', wide: 0, wideOk: 1, at: '0,0', v: { n: '', khung: '', may: '', dang: '', see: '', chu: '', so: SET[{ A: ['fullA', 'fullQ', 'crop'][TYPE[tid].p], CT: 'det', V: 'move', O: 'run' }[grp] || NEW_SET[grp]], link: '', imgs: [], wb: 0, off: 0 } };
@@ -373,13 +390,14 @@
     if (a.fresh) { // hai người cùng thêm một lúc thì người sau tự lấy số kế tiếp
       const add = () => { const id = nextId(a.grp); applyAngles([[angleKey(sc, id), { ...meta, id, neu: 1, grp: a.grp, need: a.need, ...v }]], `Đã lưu ${id} cho ${a.wide ? allName(a.tid) : low(a.tid)}.`, add); }; closeDlg(); return add();
     }
-    const keep = own && own.off !== undefined && !own.off !== !wOff ? { ...meta, sc: a.tid, off: own.off } : null; // và loại đang xem giữ lựa chọn riêng của nó
-    if (a.neu && (a.wide || a.src === a.tid)) { ch.push([angleKey(sc, a.id), { ...meta, neu: 1, grp: a.grp, need: a.need, ...v }]); if (a.wide) ch.push([angleKey(a.tid, a.id), keep]); }
+    const pos = own && own.o !== undefined ? { o: own.o } : {}; // sửa nội dung không làm góc nhảy khỏi chỗ đã kéo
+    const keep = own && own.off !== undefined && !own.off !== !wOff ? { ...meta, sc: a.tid, off: own.off, ...pos } : own && own.o !== undefined ? { ...meta, sc: a.tid, ...pos } : null; // và loại đang xem giữ lựa chọn riêng, chỗ đứng riêng của nó
+    if (a.neu && (a.wide || a.src === a.tid)) { ch.push([angleKey(sc, a.id), { ...meta, neu: 1, grp: a.grp, need: a.need, ...v, ...pos }]); if (a.wide) ch.push([angleKey(a.tid, a.id), keep]); }
     else { // chỉ lưu phần khác bản gốc
       const b0 = a.neu ? { ...ANGLES.get(angleKey(W2, a.id)) } : baseOf(demoOf(a.tid), '', true, isClip(a.id)).find(x => x.id === a.id), ref = pickVals(a.wide || a.neu ? b0 : layer(b0, ANGLES.get(angleKey(W2, a.id)))); if (ref.wb === undefined) ref.wb = autoWeb(a.tid, a.id) ? 1 : 0;
       const d = {}; for (const k of EDITABLE) if (JSON.stringify(v[k] ?? '') !== JSON.stringify(ref[k] ?? '')) d[k] = v[k];
       if (a.wide && wOff) d.off = 1;
-      ch.push([angleKey(sc, a.id), Object.keys(d).length ? { ...meta, ...d } : null]); if (a.wide) ch.push([angleKey(a.tid, a.id), keep]);
+      if (!a.wide) Object.assign(d, pos); ch.push([angleKey(sc, a.id), Object.keys(d).length ? { ...meta, ...d } : null]); if (a.wide) ch.push([angleKey(a.tid, a.id), keep]);
     }
     closeDlg(); applyAngles(ch.filter(([k, d]) => d || ANGLES.has(k)), `Đã lưu ${a.id} cho ${a.wide ? allName(a.tid) : low(a.tid)}.`);
   }
@@ -519,7 +537,7 @@ Các id loại: ${T.map(t => t.id + '=' + fullName(t)).join(', ')}. Các id chi 
     editsp: () => openSp(S.cur), newsp: b => openSp(b.dataset.c || '', 1), totype: () => { const t = product(S.cur).t; if (!typeOk(TYPE[t])) return toast('Loại đồ của sản phẩm này đã bị xoá. Bấm Sửa sản phẩm để chọn loại khác.'); go(pre() + t); },
     editshot: b => openShot(b.dataset.id), addshot: b => openShot('', b.dataset.g), newtype: () => openType(), edittype: () => openType(S.tmpl),
     hide: b => { const a = S.dlg; setOff(a.tid, a.id, +b.dataset.w, 1); }, unhide: b => setOff(S.tmpl, b.dataset.id, +b.dataset.w, 0),
-    reset: b => { const a = S.dlg, w = +b.dataset.w, keep = w && sameP(a.tid).some(t => { const d = ANGLES.get(angleKey(t.id, a.id)); return d && !d.neu; }); closeDlg(); applyAngles([[angleKey(w ? wideOf(a.tid) : a.tid, a.id), null]], `${a.id} đã về bản gốc ở ${w ? allName(a.tid) : low(a.tid)}.${keep ? ' Loại nào có bản sửa riêng thì vẫn giữ.' : ''}`); },
+    reset: b => { const a = S.dlg, w = +b.dataset.w, keep = w && sameP(a.tid).some(t => { const d = ANGLES.get(angleKey(t.id, a.id)); return d && !d.neu; }); const own = !w && ANGLES.get(angleKey(a.tid, a.id)); closeDlg(); applyAngles([[angleKey(w ? wideOf(a.tid) : a.tid, a.id), own && own.o !== undefined ? { id: a.id, sc: a.tid, ...who(), o: own.o } : null]], `${a.id} đã về bản gốc ở ${w ? allName(a.tid) : low(a.tid)}.${keep ? ' Loại nào có bản sửa riêng thì vẫn giữ.' : ''}`); },
     rmimg: b => { S.dlg.v.imgs.splice(+b.dataset.i, 1); renderDlg(); }, topimg: b => { const l = S.dlg.v.imgs; l.unshift(...l.splice(+b.dataset.i, 1)); renderDlg(); }, pcover: () => { S.dlg.img = ''; renderDlg(); },
     dclose: closeDlg, ai: askClaude, addc: () => { const d = S.dlg, n = (d.add || '').trim().slice(0, 40); if (!slug(n)) return; if (d.k.some(k => slug(k.n) === slug(n))) return renderDlg('Màu này đã có trong danh sách.'); d.k.push({ s: '', n }); d.add = ''; $('#p-add').value = ''; renderDlg(); $('#p-add').focus(); }, kup: b => { const l = S.dlg.k; l.unshift(...l.splice(+b.dataset.i, 1)); S.dlg.reord = 1; renderDlg(); },
   };
@@ -629,7 +647,7 @@ Các id loại: ${T.map(t => t.id + '=' + fullName(t)).join(', ')}. Các id chi 
   const start = (d = {}) => {
     if (history.state && history.state.lop) history.replaceState(null, '', location.href); // tải lại lúc đang xem full
     S.color = d.color || null; S.cur = d.cur || null; if (d.flt) S.flt = d.flt; if (d.tmpl) S.tmpl = d.tmpl; S.clip = d.clip || 0; try { setSize(+localStorage.getItem('wa-co-anh')); } catch { } route(1);
-    fetch('catalog.json?v=3').then(r => r.json()).then(j => { S.cat = j; refreshAll(); if (d.vw && S.view === 'sp' && ctx()) { S.vw = d.vw; $('#vw').showModal(); renderVw(); } }).catch(() => toast('Không tải được danh mục mã, vẫn thêm tay được.'));
+    fetch('catalog.json?v=4').then(r => r.json()).then(j => { S.cat = j; refreshAll(); if (d.vw && S.view === 'sp' && ctx()) { S.vw = d.vw; $('#vw').showModal(); renderVw(); } }).catch(() => toast('Không tải được danh mục mã, vẫn thêm tay được.'));
     connect(); setTimeout(goc, 3000); if (d.dlg && (d.dlg.kind !== 'goc' || TYPE[d.dlg.tid]) && (d.dlg.kind !== 'sp' || TYPE[d.dlg.t])) { S.dlg = d.dlg; renderDlg(); dlg.showModal(); }
   };
   hot && hot.ready ? hot.ready(start) : start((hot && hot.data) || {});
