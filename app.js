@@ -88,7 +88,7 @@
   let mauT = 0; const saveMau = (code, v) => { clearTimeout(mauT); const p = product(code); if (!p) return; v = v.trim().slice(0, 120); if ((p.mau || '') === v) return; const it = S.items.get(code); if (it) { it.mau = v; sigNow = sig(); patchItem(code, { mau: v }); } else saveItem(solid({ ...p, mau: v })); };
   const typeOk = t => t && !t.off;
   const typesOf = w => TYPES.filter(t => typeOk(t) && (t.w || 0) === w).sort((a, b) => a.o - b.o);
-  const low = tid => fullName(TYPE[tid]).toLowerCase();
+  const low = tid => TYPE[tid].custom ? fullName(TYPE[tid]) : fullName(TYPE[tid]).toLowerCase(); // tên team tự đặt thì giữ nguyên chữ hoa
   const featName = id => (Object.values(FEATS).flat().find(f => f[0] === id) || [])[1] || '';
   const allFeats = t => t.p === 1 ? FEATS[1].map(f => f[0]) : t.p === 2 ? [] : ['phanQuang', ...(/^(jacket|polo)$/.test(t.kind) ? ['khoa'] : [])];
   const demoOf = tid => ({ t: tid, f: allFeats(TYPE[tid]) });
@@ -114,9 +114,9 @@
       if (ids.length >= max) { err = 'Đã đủ số ảnh tối đa, các ảnh còn lại không được thêm.'; break; }
       let bm; try { bm = await createImageBitmap(f); } catch { err = `Không đọc được ${f.name || 'ảnh vừa dán'}. Dùng ảnh JPG, PNG hoặc WebP.`; continue; }
       try {
-        const k = Math.min(1, 2000 / Math.max(bm.width, bm.height)), c = document.createElement('canvas'); c.width = Math.round(bm.width * k); c.height = Math.round(bm.height * k);
+        const lo = Math.min(bm.width, bm.height), hi = Math.max(bm.width, bm.height), k = Math.min(1, Math.max(2000 / hi, 1000 / lo), 12000 / hi, Math.sqrt(12e6 / (lo * hi))), c = document.createElement('canvas'); c.width = Math.round(bm.width * k); c.height = Math.round(bm.height * k);
         const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(bm, 0, 0, c.width, c.height);
-        const r = await assets.upload(await new Promise(ok => c.toBlob(ok, 'image/jpeg', .86))); S.urls[r.id] = r.url; ids.push(r.id);
+        let b; for (const q of [.86, .7, .5]) { b = await new Promise(ok => c.toBlob(ok, 'image/jpeg', q)); if (b && b.size < 4.8e6) break; } /* kho nhận tối đa 5 MB một ảnh */ const r = await assets.upload(b); S.urls[r.id] = r.url; ids.push(r.id);
       } catch (e) { err = e && e.code === 'unsupported_type' && e.message ? e.message : `Chưa tải được ${f.name || 'ảnh'} lên. Thử lại, hoặc kiểm tra quyền sửa của tài khoản này.`; }
     }
     sweep(ids); return { ids, err }; // chưa lưu vào đâu thì một ngày sau tự dọn
@@ -207,11 +207,11 @@
   }
   const GUIDE = (clip = S.clip) => clip ? [['see', 'Phải thấy gì trong cảnh'], ['khung', 'Khung hình'], ['may', 'Đặt và chuyển máy'], ['dang', 'Động tác của mẫu'], ['chu', 'Chữ chèn lên video'], ['so', 'Thông số quay']] : [['see', 'Phải thấy gì trong ảnh'], ['khung', 'Khung cắt'], ['may', 'Góc máy'], ['dang', 'Dáng mẫu'], ['chu', 'Chữ chèn lên ảnh'], ['so', 'Thông số máy']];
   const okLink = u => /^https?:\/\/[^\s"'<>]+$/i.test(u || ''), linkOf = s => okLink(s.link) ? `<a class="lk" href="${esc(s.link)}" target="_blank" rel="noopener noreferrer">Xem clip mẫu</a>` : '';
-  const openVw = id => { S.vw = { id, pic: 0 }; if (!$('#vw').open) $('#vw').showModal(); renderVw(); };
+  const openVw = id => { S.vw = { id, pic: 0 }; openTop('#vw'); renderVw(); };
   const vgo = d => { const x = ctx(); if (!x || !S.vw) return; const i = x.shots.findIndex(s => s.id === S.vw.id) + d; if (x.shots[i]) { S.vw = { id: x.shots[i].id, pic: 0 }; renderVw(); } };
 
   // ---------- xem full ảnh, phóng to nhỏ ----------
-  let GOC = null; const goc = () => GOC ||= fetch('goc.json?v=2').then(r => r.json()).catch(() => { GOC = null; return {}; }); // tên ảnh có sẵn -> file gốc đầy đủ trên wolfactive.vn
+  let GOC = null; const goc = () => GOC ||= fetch('goc.json?v=3').then(r => r.json()).catch(() => { GOC = null; return {}; }); // tên ảnh có sẵn -> file gốc đầy đủ trên wolfactive.vn
   const Z = { k: 1, x: 0, y: 0, w: 0, h: 0, W: 0, H: 0, r: 1, at: new Map(), tap: 0 }, clamp = (v, a, b) => Math.min(b, Math.max(a, v));
   const zput = () => { const mx = Math.max(0, (Z.w * Z.k - Z.W) / 2), my = Math.max(0, (Z.h * Z.k - Z.H) / 2); Z.x = clamp(Z.x, -mx, mx); Z.y = clamp(Z.y, -my, my); $('#lbz').style.transform = `translate(calc(-50% + ${Z.x}px),calc(-50% + ${Z.y}px)) scale(${Z.k})`; $('#lbs').classList.toggle('big', Z.k > 1); const p = $('#lbp'); if (p) p.textContent = Math.round(Z.k * 100) + '%'; };
   const zfit = () => { const s = $('#lbs').getBoundingClientRect(); Z.W = s.width; Z.H = s.height; Z.w = Math.min(Z.W, Z.H * Z.r); Z.h = Z.w / Z.r; $('#lbz').style.width = Z.w + 'px'; $('#lbz').style.height = Z.h + 'px'; zput(); };
@@ -235,7 +235,10 @@
       $('#lbb').innerHTML = `<div class="row"><button data-a="lbz" data-d="-1" data-k="lb-a" aria-label="Thu nhỏ">−</button><output id="lbp">${Math.round(Z.k * 100)}%</output><button data-a="lbz" data-d="1" data-k="lb-b" aria-label="Phóng to">+</button><button data-a="lbz" data-d="0" data-k="lb-0">Vừa khung</button></div>${b.tid && !S.ro ? `<div class="row">${assets ? `<label class="btn">Thêm ảnh<input ${FILE} multiple data-addp="${esc(x.id)}"></label>` : ''}${x.j ? '<button data-a="mainimg" data-k="lb-m">Đặt làm ảnh chính</button>' : ''}<button data-a="lbedit" data-k="lb-e">Sửa ${S.clip ? 'cảnh' : 'góc'}</button><button class="red" data-a="delimg" data-k="lb-x">Xoá ảnh này</button></div>` : ''}`;
     }); const h = $('#lbs').getBoundingClientRect(); if (Math.abs(h.height - Z.H) > 1 || Math.abs(h.width - Z.W) > 1) zfit();
   }
-  const openLb = b => { S.lb = b; Z.open = Date.now(); if (!$('#lb').open) $('#lb').showModal(); renderLb(); };
+  // Nút lùi, hay vuốt lùi trên điện thoại, đóng ảnh full và khung chụp trước, chưa rời trang
+  const openTop = s => { if (!$(s).open) { $(s).showModal(); history.pushState({ lop: s }, '', location.href); } }, leaveTop = s => { if (history.state && history.state.lop === s) history.back(); };
+  addEventListener('popstate', () => { const l = history.state && history.state.lop; for (const s of ['#lb', '#vw']) if ($(s).open && l !== s && !(s === '#vw' && l === '#lb')) $(s).close(); });
+  const openLb = b => { S.lb = b; Z.open = Date.now(); openTop('#lb'); renderLb(); };
   const lbGo = d => { const b = S.lb; if (!b) return; const l = lbItems(b), x = l[b.i + d]; if (!x) return; b.i += d; b.id = x.id; b.im = x.im; renderLb(); };
   const editImgs = (fn, msg) => { if (waiting()) return; const { tid, id } = S.lb, k = angleKey(tid, id), cur = imgsOf(findShot(tid, id) || {}); applyAngles([[k, { ...(ANGLES.get(k) || { id, sc: tid }), ...who(), imgs: fn(cur) }]], msg); };
 
@@ -247,7 +250,7 @@
     const clip = !!S.clip, goc = clip ? 'cảnh' : 'góc', l = typesOf(+S.sex), sl = $('.types') && S.shownS === S.sex ? $('.types').scrollLeft : -1;
     const s = t ? shotsFor(demoOf(t.id), '', true, true, clip) : [], on = s.filter(x => !x.off), need = clip ? 0 : on.filter(nearOnly).length, off = s.filter(x => x.off);
     const tile = x => { const d = ANGLES.get(angleKey(t.id, x.id)) || ANGLES.get(angleKey(wideOf(t.id), x.id)), n = imgsOf(x).length, id = esc(x.id), nm = esc(x.n);
-      return `<article class="shot${x.off ? ' hid' : ''}" ${x.off ? '' : `data-drop="${id}"`}><button class="im" data-a="full" data-id="${id}" data-k="im-${id}" aria-label="Xem full ảnh ${nm}">${imBox(x)}</button>${S.ro || x.off ? '' : `<div class="tl">${assets ? `<label title="Thêm ảnh">${ico('cam')}<input aria-label="Thêm ảnh cho ${nm}" ${FILE} multiple data-addp="${id}"></label>` : ''}<button data-a="editshot" data-id="${id}" data-k="es-${id}" title="Sửa ${goc}" aria-label="Sửa ${goc} ${nm}">${ico('pen')}</button><button data-a="delshot" data-id="${id}" data-k="dl-${id}" title="Xoá ${goc}" aria-label="Xoá ${goc} ${nm}">${ico('bin')}</button></div>`}
+      return `<article class="shot${x.off ? ' hid' : ''}" ${x.off ? '' : `data-drop="${id}"`}><button class="im" data-a="full" data-id="${id}" data-k="im-${id}" aria-label="${n ? 'Xem full ảnh' : 'Chưa có ảnh mẫu,'} ${nm}">${imBox(x)}</button>${S.ro || x.off ? '' : `<div class="tl">${assets ? `<label title="Thêm ảnh">${ico('cam')}<input aria-label="Thêm ảnh cho ${nm}" ${FILE} multiple data-addp="${id}"></label>` : ''}<button data-a="editshot" data-id="${id}" data-k="es-${id}" title="Sửa ${goc}" aria-label="Sửa ${goc} ${nm}">${ico('pen')}</button><button data-a="delshot" data-id="${id}" data-k="dl-${id}" title="Xoá ${goc}" aria-label="Xoá ${goc} ${nm}">${ico('bin')}</button></div>`}
         <h4>${nm}</h4><p class="m">${id}${n > 1 ? `, ${n} ảnh` : ''}${x.need ? `. Chỉ hiện khi có ${esc(featName(x.need).toLowerCase())}` : ''}</p>${x.see && clip ? `<p class="m">${esc(x.see)}</p>` : ''}${nearOnly(x) && !x.off && !S.ro && !clip ? `<p class="m need">${nearOnly(x) === 2 ? 'Chưa có ảnh mẫu' : 'Cần ảnh đúng góc hơn'}</p>` : ''}${linkOf(x)}${d && d.at ? `<p class="m">${d.neu ? 'Thêm' : 'Sửa'} ${day(d.at)}<span data-by="${esc(d.by || '')}"></span></p>` : ''}
         ${x.off && !S.ro ? `<div class="row"><button class="lk" data-a="unhide" data-w="0" data-id="${id}" data-k="uh-${id}">Khôi phục</button>${(ANGLES.get(angleKey(wideOf(t.id), x.id)) || {}).off ? `<button class="lk" data-a="unhide" data-w="1" data-id="${id}" data-k="uw-${id}">Khôi phục ở ${allName(t.id)}</button>` : ''}${x.neu && x.sc === t.id ? `<button class="lk red" data-a="killshot" data-id="${id}" data-k="ks-${id}">Xoá hẳn</button>` : ''}</div>` : ''}</article>`; };
     const ms = t ? maOf(t) : [], run = ms.filter(p => S.items.has(p.c)).length, G = clip ? VGRPS : GRPS;
@@ -535,8 +538,8 @@ Các id loại: ${T.map(t => t.id + '=' + fullName(t)).join(', ')}. Các id chi 
   dlg.addEventListener('cancel', e => { if (e.target === dlg && dirty()) { e.preventDefault(); renderDlg(UNSAVED); } });
   dlg.addEventListener('close', () => { home(); if (dlg.open) return; if (dirty()) { renderDlg(UNSAVED); dlg.showModal(); } else S.dlg = null; });
   const home = () => { const t = $('#toast'), h = topDlg(); if (t.parentNode !== h) h.append(t); };
-  $('#lb').addEventListener('close', () => { if ($('#lb').open) return; const b = S.lb; S.lb = null; $('#lbz').innerHTML = ''; Z.at.clear(); home(); const e = b && b.tid && $(`#v-mau [data-k="im-${b.id}"]`); if (e && !$('#dlg').open) { e.focus({ preventScroll: true }); e.scrollIntoView({ block: 'nearest' }); } });
-  $('#vw').addEventListener('close', () => { if ($('#vw').open) return; const id = S.vw && S.vw.id; S.vw = null; home(); paint(); const b = id && $(`#v-sp [data-k="vw-${id}"]`); if (b && b.offsetParent) { b.focus({ preventScroll: true }); b.scrollIntoView({ block: 'nearest' }); } });
+  $('#lb').addEventListener('close', () => { if ($('#lb').open) return; leaveTop('#lb'); const b = S.lb; S.lb = null; $('#lbz').innerHTML = ''; Z.at.clear(); home(); const e = b && b.tid && $(`#v-mau [data-k="im-${b.id}"]`); if (e && !$('#dlg').open) { e.focus({ preventScroll: true }); e.scrollIntoView({ block: 'nearest' }); } });
+  $('#vw').addEventListener('close', () => { if ($('#vw').open) return; leaveTop('#vw'); const id = S.vw && S.vw.id; S.vw = null; home(); paint(); const b = id && $(`#v-sp [data-k="vw-${id}"]`); if (b && b.offsetParent) { b.focus({ preventScroll: true }); b.scrollIntoView({ block: 'nearest' }); } });
   document.addEventListener('input', e => {
     const t = e.target, d = S.dlg;
     if (t.id === 'q') suggest(); else if (t.closest('.size')) setSize(+t.value); else if (t.id === 'mau') { const c = t.dataset.c, v = t.value; clearTimeout(mauT); mauT = setTimeout(() => saveMau(c, v), 700); }
@@ -624,8 +627,9 @@ Các id loại: ${T.map(t => t.id + '=' + fullName(t)).join(', ')}. Các id chi 
   const hot = window.claude && claude.hot;
   if (hot && hot.snapshot) hot.snapshot(() => ({ cur: S.cur, color: S.color, tmpl: S.tmpl, clip: S.clip, flt: S.flt, dlg: S.dlg, vw: S.vw }));
   const start = (d = {}) => {
+    if (history.state && history.state.lop) history.replaceState(null, '', location.href); // tải lại lúc đang xem full
     S.color = d.color || null; S.cur = d.cur || null; if (d.flt) S.flt = d.flt; if (d.tmpl) S.tmpl = d.tmpl; S.clip = d.clip || 0; try { setSize(+localStorage.getItem('wa-co-anh')); } catch { } route(1);
-    fetch('catalog.json?v=2').then(r => r.json()).then(j => { S.cat = j; refreshAll(); if (d.vw && S.view === 'sp' && ctx()) { S.vw = d.vw; $('#vw').showModal(); renderVw(); } }).catch(() => toast('Không tải được danh mục mã, vẫn thêm tay được.'));
+    fetch('catalog.json?v=3').then(r => r.json()).then(j => { S.cat = j; refreshAll(); if (d.vw && S.view === 'sp' && ctx()) { S.vw = d.vw; $('#vw').showModal(); renderVw(); } }).catch(() => toast('Không tải được danh mục mã, vẫn thêm tay được.'));
     connect(); setTimeout(goc, 3000); if (d.dlg && (d.dlg.kind !== 'goc' || TYPE[d.dlg.tid]) && (d.dlg.kind !== 'sp' || TYPE[d.dlg.t])) { S.dlg = d.dlg; renderDlg(); dlg.showModal(); }
   };
   hot && hot.ready ? hot.ready(start) : start((hot && hot.data) || {});

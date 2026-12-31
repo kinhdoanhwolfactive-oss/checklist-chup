@@ -27,7 +27,7 @@
     const teamSubs = new Set();
     function guard(sb, me, role) {
       const rank = { khoa: 0, cho: 1, team: 2, admin: 3 }; let going = 0;
-      const check = async () => { if (going || document.visibilityState !== 'visible') return; const { data, error } = await sb.rpc('my_role'); if (error || data === role || going) return; going = 1; const idle = () => (rank[data] || 0) < rank[role] || !document.querySelector('dialog[open]') && !(window.WA_BUSY && window.WA_BUSY()) ? location.reload() : setTimeout(idle, 800); idle(); };
+      const check = async () => { if (going || document.visibilityState !== 'visible') return; const { data, error } = await sb.rpc('my_role'); if (error || data === role || going) return; going = 1; const idle = () => (rank[data] || 0) < rank[role] || ![...document.querySelectorAll('dialog[open]')].some(d => d.id !== 'acc-box' || role === 'team') && !(window.WA_BUSY && window.WA_BUSY()) ? location.reload() : setTimeout(idle, 800); idle(); };
       const news = () => { if (document.visibilityState === 'visible') teamSubs.forEach(f => f()); }; // mất kết nối rồi nối lại thì trang Quản lý cũng tải lại danh sách
       sb.channel('people').on('postgres_changes', { event: '*', schema: 'public', table: 'people' }, p => { if ((p.new && p.new.id || p.old && p.old.id) === me.id) check(); news(); }).subscribe(st => { if (st === 'SUBSCRIBED') { check(); news(); } });
       setInterval(() => { check(); news(); }, 30000); document.addEventListener('visibilitychange', () => { check(); news(); });
@@ -54,6 +54,8 @@
       })().finally(() => { const l = waiting; waiting = null; sync = null; for (const ch of l) if (ch.gone) store[ch.col].map.delete(ch.id); else put(ch); COLS.forEach(emit); });
       return sync;
     }
+    // Lưu mà mất phản hồi thì chưa biết máy chủ đã ghi hay chưa: có mạng lại là tải bản thật về để màn hình không nói sai
+    let checking = 0; const recheck = async sb => { if (checking) return; checking = 1; await pause(3000); await keep(() => reload(sb)); checking = 0; };
     let live = false;
     function listen(sb) {
       sb.channel('docs').on('postgres_changes', { event: '*', schema: 'public', table: 'docs' }, p => apply(p.eventType === 'DELETE' ? { gone: 1, col: p.old.col, id: p.old.id } : p.new)).subscribe(st => { const was = live; live = st === 'SUBSCRIBED'; if (live && !was) reload(sb).catch(() => { }); });
@@ -65,7 +67,7 @@
     const makeDb = (sb, me) => ({
       collection: c => ({ onSnapshot(next) { store[c].subs.add(next); if (ready) setTimeout(() => next(snap(c))); return () => store[c].subs.delete(next); } }),
       doc: path => {
-        const [col, id] = one(path), call = async (fn, d, rev) => { const { data, error, status } = await sb.rpc(fn, { p_col: col, p_id: id, p_data: d, ...(rev === undefined ? {} : { p_rev: rev }) }); if (error) fail(error, status); apply(Array.isArray(data) ? data[0] : data); };
+        const [col, id] = one(path), call = async (fn, d, rev) => { const { data, error, status } = await sb.rpc(fn, { p_col: col, p_id: id, p_data: d, ...(rev === undefined ? {} : { p_rev: rev }) }); if (error) { if (!status || status >= 500) recheck(sb); fail(error, status); } apply(Array.isArray(data) ? data[0] : data); };
         const latest = async () => { const { data, error, status } = await sb.from('docs').select('col,id,data,rev').eq('col', col).eq('id', id).maybeSingle(); if (error) fail(error, status); if (data) apply(data); else apply({ gone: 1, col, id }); return data; };
         return {
           id, path,
@@ -74,7 +76,7 @@
           // Ghi cả tài liệu nhưng không đè người khác: rev là phiên bản lúc bắt đầu sửa, lệch thì lấy bản mới nhất, để merge gộp lại rồi ghi tiếp
           rev: () => (store[col].map.get(id) || { rev: 0 }).rev,
           async put(d, rev, merge) { for (let n = 0; ; n++) try { return await call('doc_set', d, rev); } catch (e) { if (e.code !== 'conflict' || n > 5) throw e; const now = await latest(); d = merge(now ? now.data : null); rev = now ? now.rev : 0; } },
-          async delete() { const { error, status } = await sb.from('docs').delete().eq('col', col).eq('id', id); if (error) fail(error, status); apply({ gone: 1, col, id }); },
+          async delete() { const { error, status } = await sb.from('docs').delete().eq('col', col).eq('id', id); if (error) { if (!status || status >= 500) recheck(sb); fail(error, status); } apply({ gone: 1, col, id }); },
         };
       },
     });
@@ -107,7 +109,7 @@
 
     let started = null;
     window.claude = {
-      photo, viewNote: 'Bạn đang xem danh sách góc chụp. Đăng nhập để tick, thêm ảnh và làm chung với team.', // đổi theo quyền sau khi mở phiên
+      photo, viewNote: 'Bạn đang xem danh sách có sẵn. Đăng nhập để tick, thêm ảnh và làm chung với team.', // đổi theo quyền sau khi mở phiên
       use: async k => {
         const { sb, me, ok, role } = await boot; if (k === 'user') return makeUser(sb, me, ok, role);
         if (k === 'db') { if (!ok) { ready = true; return makeDb(sb, me); } started ||= keep(() => reload(sb)).then(() => listen(sb)); await started; return makeDb(sb, me); }
@@ -131,10 +133,11 @@
       return form('Đăng nhập', '', [a, b], 'Đăng nhập', async () => { await signIn(sb, mail.value, pass.value); location.reload(); }, [el('button', { type: 'button', id: 'acc-new-go', textContent: 'Tạo tài khoản', onclick: () => show(signupForm(sb)) })]);
     }
     function signupForm(sb) {
+      let lost = null; // tên đã gửi mà mất phản hồi: có thể máy chủ đã tạo xong
       const [name, a] = field('Họ tên', { type: 'text', id: 'su-name', autocomplete: 'name', autocapitalize: 'words', maxLength: 60, placeholder: 'Nguyễn Văn An' }), [job, b] = field('Vị trí tại Wolf Active', { type: 'text', id: 'su-job', maxLength: 60, placeholder: 'Designer' }), [pass, c] = field('Mật khẩu', { type: 'password', id: 'su-pass', autocomplete: 'new-password', minLength: 8, maxLength: 72, placeholder: 'Từ 8 ký tự' }), [code, d] = field('Mã team', { type: 'text', id: 'su-code', autocomplete: 'off', autocapitalize: 'characters', maxLength: 60, required: false, placeholder: 'Hỏi admin' });
       const jobs = el('datalist', { id: 'su-jobs' }, ...['Designer', 'Chụp ảnh', 'Quay dựng video', 'Người mẫu', 'Marketing', 'Content', 'Bán hàng', 'Quản lý'].map(value => el('option', { value }))); job.setAttribute('list', 'su-jobs');
       return form('Tạo tài khoản', 'Lần sau đăng nhập bằng họ tên này và mật khẩu. Đúng mã team thì dùng được ngay, chưa có mã thì để trống, admin sẽ duyệt.', [a, b, c, d, jobs], 'Tạo tài khoản', async () => {
-        let r; try { r = await call(sb, { act: 'dangky', name: name.value, job: job.value, pw: pass.value, code: code.value }); } catch (x) { if (x.code !== 'name_taken') throw x; try { await signIn(sb, name.value, pass.value); } catch { throw x; } return location.reload(); } /* lần trước đã tạo xong mà mất mạng giữa chừng */ if (r.gate === 'sai' || r.gate === 'khoa') sessionStorage.setItem('wa-ma', r.gate);
+        if (!pass.value.trim()) throw { code: 'bad_password' }; let r; try { r = await call(sb, { act: 'dangky', name: name.value, job: job.value, pw: pass.value, code: code.value }); } catch (x) { if (x.code === 'unavailable') lost = name.value; if (x.code !== 'name_taken' || lost !== name.value) throw x; try { await signIn(sb, name.value, pass.value); } catch { throw x; } return location.reload(); } /* lần trước đã tạo xong mà mất mạng giữa chừng */ if (r.gate === 'sai' || r.gate === 'khoa') sessionStorage.setItem('wa-ma', r.gate);
         try { await signIn(sb, name.value, pass.value); location.reload(); } catch { show(loginForm(sb)); box.querySelector('#acc-mail').value = name.value; say('Đã tạo tài khoản. Đăng nhập lại để vào.', 1); }
       }, [link('Đã có tài khoản', () => show(loginForm(sb)))]);
     }

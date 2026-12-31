@@ -45,7 +45,7 @@ main{padding-block:30px 96px}
 .bar:has(#acc:not([hidden])){grid-template-columns:auto minmax(max-content,1fr) minmax(0,360px) auto;column-gap:28px}#acc{white-space:nowrap}#acc-box{width:min(440px,calc(100vw - 32px))}#acc-box form{padding-bottom:28px}
 /* tab nhóm đồ, cỡ ảnh */
 .top{display:flex;flex-wrap:wrap;align-items:center;gap:6px 28px;margin-bottom:22px}.top .size{margin-inline-start:auto}
-.tabs{display:flex;gap:26px}.tabs button,.tabs button:hover{background:none;border-radius:0;padding:0;font:700 34px/1.1 var(--disp);text-transform:uppercase;color:#8d8d91;border-bottom:4px solid transparent}.tabs button:hover{color:var(--ink)}.tabs [aria-pressed=true]{color:var(--ink)!important;border-color:var(--ink)}
+.tabs{display:flex;gap:26px}.tabs button,.tabs button:hover{background:none;border-radius:0;padding:0;min-width:44px;font:700 34px/1.1 var(--disp);text-transform:uppercase;color:#8d8d91;border-bottom:4px solid transparent}.tabs button:hover{color:var(--ink)}.tabs [aria-pressed=true]{color:var(--ink)!important;border-color:var(--ink)}
 .tabs.sm{gap:18px}.tabs.sm button{font-size:24px;border-bottom-width:3px}
 .size{display:flex;align-items:center;gap:4px}.size button{width:44px;padding:0;font-size:22px;background:none}.size button:hover{background:var(--soft)}input[type=range]{width:130px;accent-color:#111;height:44px;margin:0;cursor:pointer}
 /* lưới mã sản phẩm */
@@ -70,7 +70,7 @@ main{padding-block:30px 96px}
 .sw{display:flex;flex-wrap:wrap;gap:8px;margin:18px 0 10px;padding:3px}
 .sw button{width:58px;height:58px;min-height:0;padding:0;border-radius:0;background:var(--soft);position:relative}.sw :is(img,.spr),.sw .hx{width:100%;height:100%;object-fit:cover;display:block}.sw button[aria-pressed=true]{outline:2px solid var(--ink);outline-offset:2px}
 .sw .ok::after{content:'';position:absolute;right:3px;bottom:3px;width:13px;height:13px;border-radius:50%;background:var(--ok);border:2px solid #fff}
-.side .pri{width:100%;margin-top:14px}.side .row{gap:2px 18px;margin-top:8px}.side details{margin-top:8px}
+.side .pri{width:100%;margin-top:14px}.side .row{gap:2px 18px;margin-top:8px}.side .lk{min-width:44px}.side details{margin-top:8px}
 .stick{position:sticky;top:70px;z-index:5;background:#fff;display:flex;flex-wrap:wrap;gap:8px 20px;align-items:center;justify-content:space-between;padding-block:10px;margin-top:-10px}
 .stick b{font-weight:600}.stick .row{gap:6px}.stick .pill{font-size:15px;padding:0 15px}
 .g{margin-bottom:48px}.g>.hd{margin:18px 0 14px}.g h3+p{font-size:15px}
@@ -223,11 +223,11 @@ dialog:not(#vw,#acc-box,#tm-box){width:100vw;max-width:100vw;height:100dvh;max-h
 <dialog id="dlg" aria-labelledby="d-h"><div id="dlgc"></div></dialog>
 <dialog id="lb" aria-label="Xem full ảnh"><div id="lbs"><div id="lbz"></div></div><div id="lbt"></div><div id="lbn"></div><div id="lbb"></div></dialog>
 <div id="toast" role="status" hidden></div>
-<script src="atlas.js?v=2"></script>
-<script src="samples.js?v=2"></script>
-<script src="shots.js?v=2"></script>
-<script src="cloud.js?v=2"></script>
-<script src="team.js?v=2"></script>
-<script src="app.js?v=2"></script>
+<script src="atlas.js?v=3"></script>
+<script src="samples.js?v=3"></script>
+<script src="shots.js?v=3"></script>
+<script src="cloud.js?v=3"></script>
+<script src="team.js?v=3"></script>
+<script src="app.js?v=3"></script>
 </body>
 </html>
