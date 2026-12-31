@@ -1,6 +1,7 @@
 // Lưu chung cho bản web bằng Supabase. Chỉ chạy khi trang nằm ngoài Claude và đã điền CFG.
 // Cung cấp đúng các hàm claude.use('db' | 'assets' | 'user') mà app.js đang dùng, nên app.js không cần biết đang lưu ở đâu.
 // Khoá publishable được phép để công khai: quyền đọc và ghi do luật trong supabase.sql quyết định. Không bao giờ dán khoá secret vào đây.
+// Quyền: chưa đăng nhập hoặc đang chờ duyệt thì chỉ xem danh sách có sẵn; đã duyệt (team) thì thêm, sửa, xoá; admin thì thêm trang Quản lý.
 {
   const CFG = { url: 'https://itggnvzavnpxpfbwufnk.supabase.co', key: 'sb_publishable_4fNMW0O0daist-u8tduQaA_s-8pBrod' };
   const LIB = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js', SRI = 'sha384-52qrr4g2otI6DO3GY9aVkrMvpcIQmZsUFXzMF3SqV/x7cWDxfdXmNBaNj1lio1MV';
@@ -16,11 +17,24 @@
       const sb = window.supabase.createClient(conf.url, conf.key, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false, storageKey: KEEP }, global: { fetch: timed } });
       // Còn phiên cũ mà chưa gia hạn được vì mạng thì thử tiếp, đừng coi là đã đăng xuất
       const again = () => location.reload(), me = await keep(async () => { const { data, error } = await sb.auth.getSession(); if (data.session) return data.session.user; if (!localStorage.getItem(KEEP)) return null; addEventListener('online', again); throw error || Error('session'); }); removeEventListener('online', again);
-      return { sb, me };
+      // Quyền hiện tại. Tài khoản đã bị admin xoá thì trả null: thoát luôn trên máy này
+      const role = me ? await keep(async () => { const { data, error } = await sb.rpc('my_role'); if (error) throw error; return data; }) : null;
+      if (me && !role) { await sb.auth.signOut({ scope: 'local' }).catch(() => { }); localStorage.removeItem(KEEP); return { sb, me: null, role: null, kicked: 1 }; }
+      if (me) guard(sb, me, role);
+      return { sb, me, role, ok: role === 'team' || role === 'admin' };
     });
+    // Admin duyệt, thu quyền hay kick thì trang tự tải lại để theo quyền mới. Được thêm quyền thì chờ đóng hộp thoại đang mở đã
+    const teamSubs = new Set();
+    function guard(sb, me, role) {
+      const rank = { khoa: 0, cho: 1, team: 2, admin: 3 }; let going = 0;
+      const check = async () => { if (going || document.visibilityState !== 'visible') return; const { data, error } = await sb.rpc('my_role'); if (error || data === role || going) return; going = 1; const idle = () => (rank[data] || 0) < rank[role] || !document.querySelector('dialog[open]') && !(window.WA_BUSY && window.WA_BUSY()) ? location.reload() : setTimeout(idle, 800); idle(); };
+      const news = () => { if (document.visibilityState === 'visible') teamSubs.forEach(f => f()); }; // mất kết nối rồi nối lại thì trang Quản lý cũng tải lại danh sách
+      sb.channel('people').on('postgres_changes', { event: '*', schema: 'public', table: 'people' }, p => { if ((p.new && p.new.id || p.old && p.old.id) === me.id) check(); news(); }).subscribe(st => { if (st === 'SUBSCRIBED') { check(); news(); } });
+      setInterval(() => { check(); news(); }, 30000); document.addEventListener('visibilitychange', () => { check(); news(); });
+    }
 
     // ---------- lỗi: app.js chỉ phân biệt mạng chập chờn, kho đầy và không được phép ----------
-    const fail = (e, status) => { const m = String(e && e.message || ''), c = String(e && e.code || ''); throw { code: c === 'P0002' ? 'invalid_argument' : /^(53100|25006)$/.test(c) || /quota|exceeded/i.test(m) ? 'quota_exceeded' : status === 0 || status >= 500 || /fetch|network|timed? ?out|abort|load failed/i.test(m) ? 'unavailable' : 'invalid_argument', message: m }; };
+    const fail = (e, status) => { const m = String(e && e.message || ''), c = String(e && e.code || ''); throw { code: c === 'WA409' ? 'conflict' : c === '42501' ? 'not_allowed' : c === 'P0002' ? 'invalid_argument' : /^(53100|25006)$/.test(c) || /quota|exceeded/i.test(m) ? 'quota_exceeded' : status === 0 || status >= 500 || /fetch|network|timed? ?out|abort|load failed/i.test(m) ? 'unavailable' : 'invalid_argument', message: m }; };
 
     // ---------- bản sao dữ liệu trên máy, luôn theo số phiên bản do máy chủ cấp ----------
     const store = Object.fromEntries(COLS.map(c => [c, { map: new Map(), subs: new Set() }]));
@@ -51,11 +65,15 @@
     const makeDb = (sb, me) => ({
       collection: c => ({ onSnapshot(next) { store[c].subs.add(next); if (ready) setTimeout(() => next(snap(c))); return () => store[c].subs.delete(next); } }),
       doc: path => {
-        const [col, id] = one(path), call = async (fn, d) => { const { data, error, status } = await sb.rpc(fn, { p_col: col, p_id: id, p_data: d }); if (error) fail(error, status); apply(Array.isArray(data) ? data[0] : data); };
+        const [col, id] = one(path), call = async (fn, d, rev) => { const { data, error, status } = await sb.rpc(fn, { p_col: col, p_id: id, p_data: d, ...(rev === undefined ? {} : { p_rev: rev }) }); if (error) fail(error, status); apply(Array.isArray(data) ? data[0] : data); };
+        const latest = async () => { const { data, error, status } = await sb.from('docs').select('col,id,data,rev').eq('col', col).eq('id', id).maybeSingle(); if (error) fail(error, status); if (data) apply(data); else apply({ gone: 1, col, id }); return data; };
         return {
           id, path,
-          async get() { const { data, error, status } = await sb.from('docs').select('col,id,data,rev').eq('col', col).eq('id', id).maybeSingle(); if (error) fail(error, status); return { id, exists: !!data, data: () => data ? data.data : undefined, metadata: META }; },
+          async get() { const data = await latest(); return { id, exists: !!data, data: () => data ? data.data : undefined, metadata: META }; },
           set: d => call('doc_set', d), update: d => call('doc_update', d),
+          // Ghi cả tài liệu nhưng không đè người khác: rev là phiên bản lúc bắt đầu sửa, lệch thì lấy bản mới nhất, để merge gộp lại rồi ghi tiếp
+          rev: () => (store[col].map.get(id) || { rev: 0 }).rev,
+          async put(d, rev, merge) { for (let n = 0; ; n++) try { return await call('doc_set', d, rev); } catch (e) { if (e.code !== 'conflict' || n > 5) throw e; const now = await latest(); d = merge(now ? now.data : null); rev = now ? now.rev : 0; } },
           async delete() { const { error, status } = await sb.from('docs').delete().eq('col', col).eq('id', id); if (error) fail(error, status); apply({ gone: 1, col, id }); },
         };
       },
@@ -69,19 +87,31 @@
         const { error } = await sb.storage.from(BUCKET).upload(id, blob, { contentType: blob.type, cacheControl: '31536000' }); if (error) fail(error, +(error.statusCode || error.status) || (/fetch/i.test(error.message) ? 0 : 400));
         return { id, url: photo(id) };
       },
+      async remove(ids) { const { error } = await sb.storage.from(BUCKET).remove(ids); if (error) fail(error, 400); },
     });
-    const makeUser = (sb, me) => ({
-      id: async () => me ? me.id : null, can: async () => !!me,
-      profiles: async ids => { const l = ids.filter(x => /^[0-9a-f-]{36}$/.test(x)); if (!me || !l.length) return {}; const { data } = await sb.from('people').select('id,name').in('id', l); return Object.fromEntries((data || []).map(p => [p.id, { name: p.name }])); },
+    const makeUser = (sb, me, ok, role) => ({
+      id: async () => me ? me.id : null, can: async () => !!ok, team: role === 'admin' ? makeTeam(sb, me) : null,
+      profiles: async ids => { const l = ids.filter(x => /^[0-9a-f-]{36}$/.test(x)); if (!ok || !l.length) return {}; const { data } = await sb.from('people').select('id,name').in('id', l); return Object.fromEntries((data || []).map(p => [p.id, { name: p.name }])); },
+    });
+
+    // ---------- tài khoản: tạo, duyệt, kick. Phần cần khoá bí mật chạy ở hàm máy chủ tai-khoan ----------
+    const MAIL = '@checklist.wolfactive.vn', mailOf = s => /@/.test(s) ? s.trim() : s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/gi, 'd').toLowerCase().replace(/[^a-z0-9]/g, '') + MAIL; // phải giống tai-khoan.ts
+    const call = async (sb, body) => { const { data, error } = await sb.functions.invoke('tai-khoan', { body }); if (!error) return data; let j = {}; try { j = await error.context.json(); } catch { } throw { code: j.code || 'unavailable' }; };
+    const ask = async p => { const { data, error } = await p; if (error) throw { code: error.code === '42501' ? 'not_admin' : error.code === '22023' ? 'bad_request' : error.code === 'P0002' ? 'not_found' : 'unavailable' }; return data; };
+    const WHY = { bad_name: 'Điền họ tên, ít nhất 2 chữ cái, không điền email.', bad_job: 'Điền vị trí làm việc.', bad_password: 'Mật khẩu cần ít nhất 8 ký tự và không quá dài.', weak_password: 'Mật khẩu này quá dễ đoán, chọn mật khẩu khác.', name_taken: 'Tên này đã có người dùng. Thêm họ hoặc tên đệm.', too_many_waiting: 'Vừa có quá nhiều tài khoản được tạo. Nhập đúng mã team, chờ một giờ, hoặc nhắn admin tạo giúp.', not_admin: 'Tài khoản này không còn quyền admin.', signed_out: 'Phiên đăng nhập đã hết. Tải lại trang.', not_found: 'Không còn tài khoản này.', is_admin: 'Đây là admin. Thu quyền admin trước rồi làm lại.', bad_request: 'Thông tin chưa hợp lệ.', create_failed: 'Chưa tạo được tài khoản. Thử lại sau ít phút.', failed: 'Chưa thực hiện được. Thử lại sau ít phút.', unavailable: 'Không kết nối được. Kiểm tra mạng rồi thử lại.' };
+    const makeTeam = (sb, me) => ({
+      me: me.id, why: e => WHY[e && e.code] || WHY.failed, login: e => e && e.endsWith(MAIL) ? '' : e,
+      list: () => ask(sb.rpc('team_list')), code: next => ask(sb.rpc('gate_code', next === undefined ? {} : { p_new: next })), role: (id, r) => ask(sb.rpc('team_role', { p_id: id, p_role: r })),
+      add: d => call(sb, { act: 'tao', ...d }), kick: id => call(sb, { act: 'xoa', id }), pass: (id, pw) => call(sb, { act: 'matkhau', id, pw }), onChange: f => teamSubs.add(f),
     });
 
     let started = null;
     window.claude = {
-      photo, viewNote: 'Bạn đang xem danh sách góc chụp. Đăng nhập để tick, thêm ảnh và làm chung với team.',
+      photo, viewNote: 'Bạn đang xem danh sách góc chụp. Đăng nhập để tick, thêm ảnh và làm chung với team.', // đổi theo quyền sau khi mở phiên
       use: async k => {
-        const { sb, me } = await boot; if (k === 'user') return makeUser(sb, me);
-        if (k === 'db') { if (!me) { ready = true; return makeDb(sb, me); } started ||= keep(() => reload(sb)).then(() => listen(sb)); await started; return makeDb(sb, me); }
-        return k === 'assets' && me ? makeAssets(sb) : null;
+        const { sb, me, ok, role } = await boot; if (k === 'user') return makeUser(sb, me, ok, role);
+        if (k === 'db') { if (!ok) { ready = true; return makeDb(sb, me); } started ||= keep(() => reload(sb)).then(() => listen(sb)); await started; return makeDb(sb, me); }
+        return k === 'assets' && ok ? makeAssets(sb) : null;
       },
     };
 
@@ -91,20 +121,40 @@
     const err = el('p', { className: 'err', hidden: true }); err.setAttribute('role', 'alert');
     const box = el('dialog', { id: 'acc-box' }), btn = el('button', { id: 'acc', className: 'pill', type: 'button', textContent: 'Đăng nhập', hidden: true }); box.setAttribute('aria-labelledby', 'acc-h');
     const say = (t, ok) => { err.textContent = t; err.hidden = !t; err.className = ok ? 'tip' : 'err'; };
-    const why = e => { const m = String(e.message || ''); return /invalid login/i.test(m) ? 'Sai email hoặc mật khẩu.' : /not confirmed/i.test(m) ? 'Tài khoản chưa được xác nhận. Nhờ chủ trang bật Auto Confirm khi tạo.' : /rate|too many/i.test(m) || e.status === 429 ? 'Thử quá nhiều lần. Chờ vài phút rồi đăng nhập lại.' : /fetch|network/i.test(m) ? 'Không kết nối được. Kiểm tra mạng rồi thử lại.' : /at least|weak|characters/i.test(m) ? 'Mật khẩu quá ngắn hoặc quá dễ đoán.' : /different from/i.test(m) ? 'Mật khẩu mới phải khác mật khẩu cũ.' : 'Chưa thực hiện được. ' + m; };
+    const why = e => { const m = String(e.message || ''); if (WHY[e.code]) return WHY[e.code]; return /invalid login/i.test(m) ? 'Sai tên hoặc mật khẩu. Điền đủ họ tên như lúc tạo tài khoản. Quên mật khẩu thì nhắn admin đặt lại.' : /not confirmed/i.test(m) ? 'Tài khoản chưa được xác nhận. Nhờ chủ trang bật Auto Confirm khi tạo.' : /rate|too many/i.test(m) || e.status === 429 ? 'Thử quá nhiều lần. Chờ vài phút rồi đăng nhập lại.' : /fetch|network/i.test(m) ? 'Không kết nối được. Kiểm tra mạng rồi thử lại.' : /at least|weak|characters/i.test(m) ? 'Mật khẩu quá ngắn hoặc quá dễ đoán.' : /different from/i.test(m) ? 'Mật khẩu mới phải khác mật khẩu cũ.' : 'Chưa thực hiện được. ' + m; };
     const close = el('button', { type: 'button', textContent: 'Đóng', onclick: () => box.close() });
+    const form = (title, tip, kids, main, onGo, extra = []) => { const go = el('button', { className: 'pri', textContent: main }); return el('form', { onsubmit: async e => { e.preventDefault(); e.stopPropagation(); if (go.disabled) return; say(''); go.disabled = true; try { await onGo(); } catch (x) { say(why(x)); } go.disabled = false; } }, el('h2', { id: 'acc-h', textContent: title }), ...(tip ? [el('p', { className: 'tip', textContent: tip })] : []), ...kids, err, el('div', { className: 'row' }, go, ...extra, close)); };
+    const show = f => { say(''); box.replaceChildren(f); }, link = (t, f) => el('button', { type: 'button', className: 'lk', textContent: t, onclick: f });
+    const signIn = async (sb, mail, pass) => { const { error } = await sb.auth.signInWithPassword({ email: mailOf(mail), password: pass }); if (error) throw error; };
     function loginForm(sb) {
-      const [mail, a] = field('Email', { type: 'email', id: 'acc-mail', autocomplete: 'username' }), [pass, b] = field('Mật khẩu', { type: 'password', id: 'acc-pass', autocomplete: 'current-password' }), go = el('button', { className: 'pri', textContent: 'Đăng nhập' });
-      return el('form', { onsubmit: async e => { e.preventDefault(); say(''); go.disabled = true; const { error } = await sb.auth.signInWithPassword({ email: mail.value.trim(), password: pass.value }); go.disabled = false; if (error) return say(why(error)); location.reload(); } }, el('h2', { id: 'acc-h', textContent: 'Đăng nhập' }), el('p', { className: 'tip', textContent: 'Tài khoản do chủ trang cấp. Chưa có thì nhắn người quản lý checklist.' }), a, b, err, el('div', { className: 'row' }, go, close));
+      const [mail, a] = field('Họ tên lúc tạo tài khoản, hoặc email', { type: 'text', id: 'acc-mail', autocomplete: 'username', autocapitalize: 'words' }), [pass, b] = field('Mật khẩu', { type: 'password', id: 'acc-pass', autocomplete: 'current-password' });
+      return form('Đăng nhập', '', [a, b], 'Đăng nhập', async () => { await signIn(sb, mail.value, pass.value); location.reload(); }, [el('button', { type: 'button', id: 'acc-new-go', textContent: 'Tạo tài khoản', onclick: () => show(signupForm(sb)) })]);
     }
-    function accountForm(sb, me) {
-      const [pass, a] = field('Mật khẩu mới', { type: 'password', id: 'acc-new', autocomplete: 'new-password', minLength: 8 }), go = el('button', { className: 'pri', textContent: 'Đổi mật khẩu' });
-      return el('form', { onsubmit: async e => { e.preventDefault(); say(''); go.disabled = true; const { error } = await sb.auth.updateUser({ password: pass.value }); go.disabled = false; if (error) return say(why(error)); pass.value = ''; say('Đã đổi mật khẩu.', 1); } }, el('h2', { id: 'acc-h', textContent: 'Tài khoản' }), el('p', { className: 'tip', textContent: me.email || '' }), a, err, el('div', { className: 'row' }, go, el('button', { type: 'button', textContent: 'Đăng xuất', onclick: async () => { await sb.auth.signOut({ scope: 'local' }); location.reload(); } }), close));
+    function signupForm(sb) {
+      const [name, a] = field('Họ tên', { type: 'text', id: 'su-name', autocomplete: 'name', autocapitalize: 'words', maxLength: 60, placeholder: 'Nguyễn Văn An' }), [job, b] = field('Vị trí tại Wolf Active', { type: 'text', id: 'su-job', maxLength: 60, placeholder: 'Designer' }), [pass, c] = field('Mật khẩu', { type: 'password', id: 'su-pass', autocomplete: 'new-password', minLength: 8, maxLength: 72, placeholder: 'Từ 8 ký tự' }), [code, d] = field('Mã team', { type: 'text', id: 'su-code', autocomplete: 'off', autocapitalize: 'characters', maxLength: 60, required: false, placeholder: 'Hỏi admin' });
+      const jobs = el('datalist', { id: 'su-jobs' }, ...['Designer', 'Chụp ảnh', 'Quay dựng video', 'Người mẫu', 'Marketing', 'Content', 'Bán hàng', 'Quản lý'].map(value => el('option', { value }))); job.setAttribute('list', 'su-jobs');
+      return form('Tạo tài khoản', 'Lần sau đăng nhập bằng họ tên này và mật khẩu. Đúng mã team thì dùng được ngay, chưa có mã thì để trống, admin sẽ duyệt.', [a, b, c, d, jobs], 'Tạo tài khoản', async () => {
+        let r; try { r = await call(sb, { act: 'dangky', name: name.value, job: job.value, pw: pass.value, code: code.value }); } catch (x) { if (x.code !== 'name_taken') throw x; try { await signIn(sb, name.value, pass.value); } catch { throw x; } return location.reload(); } /* lần trước đã tạo xong mà mất mạng giữa chừng */ if (r.gate === 'sai' || r.gate === 'khoa') sessionStorage.setItem('wa-ma', r.gate);
+        try { await signIn(sb, name.value, pass.value); location.reload(); } catch { show(loginForm(sb)); box.querySelector('#acc-mail').value = name.value; say('Đã tạo tài khoản. Đăng nhập lại để vào.', 1); }
+      }, [link('Đã có tài khoản', () => show(loginForm(sb)))]);
+    }
+    const ROLE = { cho: 'Chờ duyệt', team: 'Đã duyệt', khoa: 'Đang bị khoá', admin: 'Admin' }, LOCK = 'Đã có quá nhiều lần nhập sai mã team. Chờ admin duyệt, hoặc nhập lại mã sau một giờ.';
+    function accountForm(sb, me, role) {
+      const who = el('p', { className: 'tip', textContent: me.email.endsWith(MAIL) ? '' : me.email }), out = el('button', { type: 'button', textContent: 'Đăng xuất', onclick: async () => { await sb.auth.signOut({ scope: 'local' }); location.reload(); } });
+      sb.from('people').select('name,job').eq('id', me.id).maybeSingle().then(({ data }) => { if (data) who.textContent = [data.name, data.job, ROLE[role]].filter(Boolean).join(', '); }, () => { });
+      if (role === 'cho') { const [code, a] = field('Mã team', { type: 'text', id: 'acc-code', autocomplete: 'off', autocapitalize: 'characters', maxLength: 60 }); return form('Tài khoản đang chờ duyệt', '', [who, a], 'Duyệt ngay', async () => { const r = await call(sb, { act: 'ma', code: code.value }); if (r.role !== 'cho') return location.reload(); say(r.gate === 'khoa' ? LOCK : 'Mã team chưa đúng. Hỏi lại admin.'); }, [out]); }
+      if (role === 'khoa') return form('Tài khoản đang bị khoá', 'Admin đã tạm khoá tài khoản này. Cần dùng tiếp thì nhắn admin mở lại.', [who], 'Tải lại trang', async () => location.reload(), [out]);
+      const [pass, a] = field('Mật khẩu mới', { type: 'password', id: 'acc-new', autocomplete: 'new-password', minLength: 8, maxLength: 72 });
+      return form('Tài khoản', '', [who, a], 'Đổi mật khẩu', async () => { const { error } = await sb.auth.updateUser({ password: pass.value }); if (error) throw error; pass.value = ''; say('Đã đổi mật khẩu.', 1); }, [out]);
     }
     btn.onclick = () => { say(''); box.showModal(); };
     document.querySelector('.bar').append(btn); document.body.append(box);
-    boot.then(({ sb, me }) => {
-      box.append(me ? accountForm(sb, me) : loginForm(sb)); btn.textContent = me ? 'Tài khoản' : 'Đăng nhập'; btn.hidden = false;
+    boot.then(({ sb, me, role, kicked }) => {
+      const ma = sessionStorage.getItem('wa-ma'); sessionStorage.removeItem('wa-ma');
+      if (kicked) window.claude.viewNote = 'Tài khoản này không còn trong team nên đã được đăng xuất. Cần dùng tiếp thì nhắn admin.';
+      else if (role === 'khoa') window.claude.viewNote = 'Admin đã tạm khoá tài khoản này, giờ chỉ xem được danh sách có sẵn. Cần dùng tiếp thì nhắn admin mở lại.';
+      else if (role === 'cho') window.claude.viewNote = ma === 'khoa' ? `Tài khoản đang chờ admin duyệt. ${LOCK}` : `${ma === 'sai' ? 'Mã team vừa nhập chưa đúng. ' : ''}Tài khoản đang chờ admin duyệt, giờ chỉ xem được danh sách có sẵn. Có mã team thì bấm Tài khoản để nhập và được duyệt ngay.`;
+      box.append(me ? accountForm(sb, me, role) : loginForm(sb)); btn.textContent = me ? 'Tài khoản' : 'Đăng nhập'; btn.hidden = false;
       sb.auth.onAuthStateChange(ev => { if (ev !== 'SIGNED_OUT' || !me) return; if (box.open) box.addEventListener('close', () => location.reload(), { once: true }); else location.reload(); });
     });
   }

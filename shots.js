@@ -1,25 +1,34 @@
 // Loại sản phẩm, chi tiết và danh sách tấm cần chụp.
 // p: 1 = quần, 0 = áo. kind: kiểu dáng dùng cho hình minh hoạ.
+// Chia theo menu của wolfactive.vn: Nam, Nữ, Phụ kiện, trong đó quần trước áo sau. w: 1 nữ, 2 phụ kiện, không ghi là nam
 const TYPES = [
-  { id: 'sn', n: 'Short nam', p: 1, kind: 'short' },
-  { id: 'l2n', n: 'Quần 2 lớp nam', p: 1, kind: 'two' },
-  { id: 'bn', n: 'Quần đai belt nam', p: 1, kind: 'belt' },
-  { id: 'cn', n: 'Quần bó cơ nam', p: 1, kind: 'tight' },
-  { id: 'jn', n: 'Quần jogger nam', p: 1, kind: 'jog' },
-  { id: 'tn', n: 'Áo thun nam', p: 0, kind: 'tee' },
-  { id: 'xn', n: 'Singlet, tanktop nam', p: 0, kind: 'tank' },
-  { id: 'pn', n: 'Áo polo nam', p: 0, kind: 'polo' },
-  { id: 'dn', n: 'Áo tay dài nam', p: 0, kind: 'long' },
-  { id: 'kn', n: 'Áo khoác nam', p: 0, kind: 'jacket' },
-  { id: 'su', n: 'Short nữ 1 lớp', p: 1, kind: 'short', w: 1 },
-  { id: 'l2u', n: 'Quần 2 lớp nữ', p: 1, kind: 'two', w: 1 },
-  { id: 'bu', n: 'Quần đai belt nữ', p: 1, kind: 'belt', w: 1 },
-  { id: 'cu', n: 'Bó cơ, legging nữ', p: 1, kind: 'tight', w: 1 },
-  { id: 'vu', n: 'Chân váy nữ', p: 1, kind: 'skirt', w: 1 },
-  { id: 'tu', n: 'Áo thun nữ', p: 0, kind: 'tee', w: 1 },
-  { id: 'xu', n: 'Singlet, tanktop nữ', p: 0, kind: 'tank', w: 1 },
-  { id: 'du', n: 'Áo tay dài nữ', p: 0, kind: 'long', w: 1 },
-  { id: 'ru', n: 'Bra, croptop nữ', p: 0, kind: 'bra', w: 1 },
+  { id: 'l2n', n: 'Quần 2 lớp', p: 1, kind: 'two' },
+  { id: 'sn', n: 'Quần short 1 lớp', p: 1, kind: 'short' },
+  { id: 'bn', n: 'Quần đai belt', p: 1, kind: 'belt' },
+  { id: 'jn', n: 'Quần jogger', p: 1, kind: 'jog' },
+  { id: 'cn', n: 'Quần bó cơ', p: 1, kind: 'tight' },
+  { id: 'on', n: 'Quần lót', p: 2, kind: 'lot' },
+  { id: 'tn', n: 'Áo thun', p: 0, kind: 'tee' },
+  { id: 'xn', n: 'Áo tanktop, ba lỗ', p: 0, kind: 'tank' },
+  { id: 'pn', n: 'Áo polo', p: 0, kind: 'polo' },
+  { id: 'kn', n: 'Áo khoác', p: 0, kind: 'jacket' },
+  { id: 'dn', n: 'Áo tay dài', p: 0, kind: 'long' },
+  { id: 'l2u', n: 'Quần 2 lớp', p: 1, kind: 'two', w: 1 },
+  { id: 'su', n: 'Quần short 1 lớp', p: 1, kind: 'short', w: 1 },
+  { id: 'bu', n: 'Quần đai belt', p: 1, kind: 'belt', w: 1 },
+  { id: 'cu', n: 'Quần bó cơ, legging', p: 1, kind: 'tight', w: 1 },
+  { id: 'vu', n: 'Váy, đầm', p: 1, kind: 'skirt', w: 1 },
+  { id: 'ou', n: 'Quần lót', p: 2, kind: 'lot', w: 1 },
+  { id: 'tu', n: 'Áo thun', p: 0, kind: 'tee', w: 1 },
+  { id: 'xu', n: 'Áo tanktop, ba lỗ', p: 0, kind: 'tank', w: 1 },
+  { id: 'co', n: 'Áo croptop', p: 0, kind: 'crop', w: 1 },
+  { id: 'du', n: 'Áo tay dài', p: 0, kind: 'long', w: 1 },
+  { id: 'ru', n: 'Áo bra', p: 0, kind: 'bra', w: 1 },
+  { id: 'non', n: 'Nón', p: 2, kind: 'item', w: 2 },
+  { id: 'kdn', n: 'Khăn đa năng', p: 2, kind: 'item', w: 2 },
+  { id: 'btc', n: 'Bao tay chống nắng', p: 2, kind: 'item', w: 2 },
+  { id: 'bib', n: 'Dây đeo bib', p: 2, kind: 'item', w: 2 },
+  { id: 'vo', n: 'Vớ thể thao', p: 2, kind: 'item', w: 2 },
 ];
 const TYPE = Object.fromEntries(TYPES.map(t => [t.id, t]));
 
@@ -29,6 +38,7 @@ const FEATS = {
   2: [],
 };
 const BUILTIN = TYPES.map(t => ({ ...t })); // p: 1 quần, 0 áo, 2 phụ kiện
+const fullName = t => t.w === 2 || /(^|\s)(nam|nữ)(\s|$)/i.test(t.n) ? t.n : `${t.n} ${t.w ? 'nữ' : 'nam'}`; // tên kèm nam nữ, dùng khi đứng ngoài tab
 
 // Thông số khởi điểm cho máy full-frame
 const SET = {
@@ -42,12 +52,16 @@ const SET = {
   move: '50 mm, máy ngang, cách 5 m · f/8 · 1/200 với đèn flash · chụp liên tục',
   run: '85–135 mm · f/2,8–4 · 1/1000 trở lên · lấy nét bám theo',
   gym: '35–50 mm · f/2,8 · 1/250 · ISO 800–3200',
+  vTinh: 'Máy dọc 9:16, 4K 50 hình/giây, 1/100 · chân máy hoặc gimbal · quay 5–8 giây',
+  vCan: 'Máy dọc 9:16, 4K 50 hình/giây, 1/100 · 85 mm hoặc macro, đặt chân máy · quay 5 giây',
+  vCham: 'Máy dọc 9:16, 100 hình/giây, 1/200, để chiếu chậm · quay 5–8 giây',
+  vBelt: 'Máy dọc 9:16, 4K 50 hình/giây, 1/100 · gimbal · quay 10 giây',
+  vNgoai: 'Máy dọc 9:16, 4K 50 hình/giây, 1/100, thêm kính ND nếu nắng · gimbal · quay 8–10 giây',
 };
 
 const kindOf = p => {
   const k = TYPE[p.t].kind, n = p.n || '';
   if (p.t === 'cu' && /dài/i.test(n)) return 'legging';
-  if (p.t === 'ru' && /croptop/i.test(n)) return 'crop';
   return k;
 };
 
@@ -122,6 +136,54 @@ const ITEM_SHOTS = () => [
   { id: 'R01', n: 'Đang vận động', khung: 'Nửa người trên hoặc dưới, tuỳ vị trí sản phẩm', may: 'Lệch 45°', dang: 'Chạy tại chỗ, lặp lại vài nhịp', see: 'Sản phẩm giữ đúng vị trí khi chuyển động', set: 'move' },
 ];
 
+// ---------- checklist quay: cùng loại đồ, danh sách cảnh riêng ----------
+// mau: lấy ảnh mẫu của góc chụp nào để hình dung khung hình. need: chỉ hiện khi sản phẩm có chi tiết đó
+function clipList(kind, p) {
+  if (p === 2) return [
+    { id: 'QM01', n: 'Mở đầu 3 giây', khung: 'Sản phẩm lấp gần kín khung ngay từ hình đầu tiên', may: 'Máy lia nhanh vào sản phẩm rồi dừng', dang: kind === 'lot' ? 'Sản phẩm trải phẳng hoặc mặc trên ma-nơ-canh' : 'Tay đưa sản phẩm vào khung, hoặc đang đeo rồi quay lại', see: 'Nhìn 1 giây là biết đang bán món gì', set: 'vTinh', mau: ['A02', 'A01'] },
+    { id: 'QT01', n: 'Xoay sản phẩm', khung: 'Trọn sản phẩm, chừa 15% phía trên và 25% phía dưới', may: 'Máy đứng yên, ngang tâm sản phẩm', dang: 'Đặt trên bàn xoay hoặc xoay tay thật đều một vòng', see: 'Đủ mặt trước, bên và sau, logo rõ', set: 'vTinh', mau: ['A01', 'A03'], moi: 1 },
+    ...(kind === 'lot' ? [] : [{ id: 'QT02', n: 'Đeo vào, tháo ra', khung: 'Vùng cơ thể mang sản phẩm', may: 'Lệch 45°, ngang sản phẩm', dang: 'Đeo vào, chỉnh cho vừa rồi tháo ra, động tác chậm và gọn', see: 'Cách dùng, độ vừa vặn', set: 'vTinh', mau: ['A04', 'CT06'] }]),
+    { id: 'QC01', n: 'Kéo giãn chất liệu', khung: 'Kín bề mặt chất liệu, thấy hai bàn tay', may: 'Cận, nghiêng nhẹ để thấy thớ', dang: 'Kéo giãn rồi thả cho về form', see: 'Độ co giãn, không hở sợi', chu: 'Tên chất liệu', set: 'vCan', mau: ['CT07', 'A01'] },
+    { id: 'QC02', n: 'Logo và đường may', khung: 'Logo rộng khoảng 1/3 khung', may: 'Trượt chậm từ đường may tới logo', dang: 'Sản phẩm cố định', see: 'Logo nét, đường may đều', set: 'vCan', mau: ['CT05', 'A01'] },
+    ...(kind === 'lot' ? [] : [{ id: 'QV01', n: 'Đang vận động', khung: 'Nửa người có sản phẩm', may: 'Máy theo sát chuyển động', dang: 'Chạy tại chỗ hoặc lắc mạnh vài nhịp', see: 'Sản phẩm giữ đúng vị trí', set: 'vCham', mau: ['R01', 'A04'] }]),
+    { id: 'QM02', n: 'Cảnh kết', khung: 'Sản phẩm ở giữa, chừa trống phía trên để chèn chữ', may: 'Máy đứng yên', dang: 'Giữ yên 3 giây', see: 'Đủ chỗ cho giá và nút mua', chu: 'Tên mã, giá, lời mời mua', set: 'vTinh', mau: ['A02', 'A01'] },
+  ];
+  const quan = p === 1, vay = kind === 'skirt', hai = kind === 'two', it = vay ? 'váy' : quan ? 'quần' : 'áo', khung = quan ? 'Từ dưới ngực tới hết giày' : 'Từ cằm tới giữa đùi';
+  return [
+    { id: 'QM01', n: 'Mở đầu 3 giây', khung: 'Trọn người, mẫu lao vào khung ngay hình đầu tiên', may: 'Máy thấp ngang gối, lia theo mẫu', dang: 'Chạy vụt qua máy, hoặc bật nhảy rồi tiếp đất', see: `Có chuyển động ngay giây đầu, ${it} nằm giữa khung`, set: 'vCham', mau: ['R01', 'R02'] },
+    { id: 'QT01', n: 'Đứng trước máy', khung, may: 'Chính diện, máy đứng yên', dang: 'Đứng thẳng, đổi trọng tâm chân một lần', see: `Form ${it} thật, màu đúng hàng thật`, set: 'vTinh', mau: ['A01', 'A05'], moi: 1 },
+    { id: 'QT02', n: 'Xoay một vòng', khung, may: 'Máy đứng yên, ngang ' + (quan ? 'hông' : 'ngực'), dang: 'Xoay đều một vòng trong khoảng 5 giây, dừng ở mặt sau 1 giây', see: 'Đủ mặt trước, bên và sau', set: 'vTinh', mau: ['A03', 'A02'], moi: 1 },
+    { id: 'QT03', n: 'Đi về phía máy', khung: 'Trọn người, kết thúc ở ' + (quan ? `cận ${it}` : 'cận ngực áo'), may: 'Máy lùi theo mẫu, hoặc đứng yên cho mẫu đi vào', dang: 'Đi tự nhiên 4–5 bước', see: 'Vải chuyển động tự nhiên theo bước', set: 'vTinh', mau: ['A04', 'A01'] },
+    ...(quan ? [
+      { id: 'QC01', n: 'Cạp co giãn', khung: `Từ trên rốn tới giữa ${it}`, may: 'Chính diện, cận dần vào cạp', dang: 'Hai tay kéo cạp ra rồi thả cho bật về', see: 'Độ đàn hồi, bản cạp, dây rút nếu có', chu: 'Cạp co giãn', set: 'vCan', mau: ['CT06'] },
+      { id: 'QC02', n: 'Cất điện thoại vào túi bên', khung: 'Từ cạp tới nửa đùi', may: 'Lệch 45°, đi theo bàn tay', dang: 'Cất điện thoại vào, vỗ nhẹ rồi nhún chân 2 lần', see: 'Túi giữ chắc, không xệ', chu: 'Túi hai bên', set: 'vCan', mau: ['CT01'], need: 'tuiBen' },
+      { id: 'QC03', n: 'Cất đồ vào túi sau', khung: 'Từ thắt lưng tới giữa mông', may: 'Phía sau, ngang hông', dang: 'Cất gel hoặc chìa khoá, kéo khoá lại', see: 'Miệng túi, khoá kéo chạy mượt', chu: 'Túi sau', set: 'vCan', mau: ['CT02'], need: 'tuiSau' },
+      ...(hai || vay ? [{ id: 'QC04', n: vay ? 'Lớp quần trong' : 'Lộ lớp trong', khung: `Từ giữa đùi tới dưới gấu ${it}`, may: 'Lệch 45°, máy thấp ngang gấu', dang: vay ? 'Bước lên bục, lớp quần bảo hộ vừa đủ thấy' : 'Nhấc gối, một tay vén lớp ngoài', see: 'Lớp trong ôm gọn, không cuộn', chu: vay ? 'Có lớp quần trong' : 'Quần 2 lớp', set: 'vCan', mau: ['CT03'] }] : []),
+      { id: 'QC06', n: 'Đồ trong đai belt', khung: 'Trọn đai cạp', may: 'Chính diện rồi đi vòng ra sau lưng', dang: 'Cất điện thoại, gel, bình nước vào từng ngăn rồi chạy tại chỗ', see: 'Đủ ngăn, đai không xệ khi chạy', chu: 'Đai belt tích hợp', set: 'vBelt', mau: ['CT09'], need: 'belt' },
+    ] : [
+      { id: 'QC01', n: 'Cổ, vai và tay áo', khung: 'Từ cằm tới ngực', may: 'Trượt chậm từ cổ sang vai', dang: 'Đưa tay lên cao rồi hạ xuống', see: 'Đường may phẳng, vai không kéo', set: 'vCan', mau: ['CT01', 'CT02', 'A05'] },
+      { id: 'QC04', n: 'Kéo khoá', khung: 'Từ ngực tới hông', may: 'Chính diện, ngang bụng', dang: 'Kéo khoá lên xuống một lượt, cho tay vào túi', see: 'Khoá chạy mượt, miệng túi', chu: 'Khoá kéo và túi tiện dụng', set: 'vCan', mau: ['CT09'], need: 'khoa' },
+    ]),
+    { id: 'QC05', n: 'Kéo giãn vải', khung: 'Kín mặt vải, thấy hai bàn tay', may: 'Cận, đèn xiên để nổi thớ vải', dang: 'Kéo giãn hai chiều rồi thả ra', see: 'Vải về form ngay, lỗ thoáng', chu: 'Tên chất vải của mã này', set: 'vCan', mau: ['CT07'], moi: 1 },
+    { id: 'QC07', n: 'Logo', khung: 'Logo rộng khoảng 1/3 khung', may: 'Trượt chậm ngang qua logo', dang: 'Đứng yên, thở nhẹ', see: 'Logo nét suốt cảnh, không loá', set: 'vCan', mau: ['CT05'] },
+    { id: 'QC08', n: 'Phản quang', khung: 'Vùng có chi tiết phản quang', may: 'Tắt đèn, chiếu một đèn pin sát ống kính rồi lia qua', dang: 'Bước đi chậm', see: 'Chi tiết sáng lên rõ khi đèn quét tới', chu: 'Phản quang ban đêm', set: 'vCan', mau: ['CT04'], need: 'phanQuang' },
+    { id: 'QV01', n: 'Chạy tại chỗ', khung: 'Trọn người, chừa phía trước hướng chạy', may: 'Lệch 45°, ngang hông', dang: 'Chạy tăng tốc dần trong 6–8 giây', see: quan ? `${vay ? 'Váy' : 'Ống quần'} chuyển động tự nhiên, không hớ hênh` : 'Áo không bị kéo lên, vải bay nhẹ', set: 'vCham', mau: ['R01'] },
+    { id: 'QV02', n: quan ? 'Squat' : 'Vươn tay, nâng tạ', khung: 'Trọn người, chừa 15% phía trên và 25% phía dưới', may: quan ? 'Lệch 45°, ngang gối' : 'Lệch 45°, ngang ngực', dang: quan ? 'Squat 3 nhịp, xuống tới khi đùi song song sàn' : 'Nâng tạ đơn qua đầu 3 nhịp', see: quan ? 'Vải giãn theo đùi, không xuyên thấu' : 'Nách và vai thoải mái, áo không hở bụng', set: 'vCham', mau: ['G01'] },
+    { id: 'QO01', n: 'Chạy ngoài đường', khung: 'Trọn người, bối cảnh chiếm khoảng nửa khung', may: 'Gimbal chạy song song, thêm một lượt đón đầu', dang: 'Chạy thật 15–20 m, lặp lại 3 lượt', see: 'Sản phẩm nét suốt cảnh, nắng sớm hoặc chiều', set: 'vNgoai', mau: ['R02'] },
+    { id: 'QO02', n: 'Trong phòng gym', khung: 'Trọn người cùng máy tập hoặc kệ tạ', may: 'Gimbal đi vòng nửa cung quanh mẫu', dang: 'Một bài tập thật, đủ 4–5 nhịp', see: 'Màu sản phẩm không ám đèn phòng tập', set: 'vNgoai', mau: ['G02'] },
+    { id: 'QM02', n: 'Cảnh kết', khung: 'Nửa người có sản phẩm, chừa trống phía trên để chèn chữ', may: 'Máy đứng yên', dang: 'Đứng tự tin, giữ yên 3 giây', see: 'Đủ chỗ cho giá và nút mua', chu: 'Tên mã, giá, lời mời mua', set: 'vTinh', mau: ['A05', 'A01'] },
+  ];
+}
+const isClip = id => id[0] === 'Q'; // mã cảnh quay luôn bắt đầu bằng Q
+const NEW_SET = { QM: 'vTinh', QT: 'vTinh', QC: 'vCan', QV: 'vCham', QO: 'vNgoai' }; // thông số sẵn cho cảnh team thêm
+const MAIN_ONLY = /^(O|QM|QO)$/; // nhóm chỉ làm ở màu chính
+function baseClips(p, main) {
+  const t = TYPE[p.t], f = new Set(p.f || []), sm = (typeof SAMPLES === 'object' && SAMPLES[t.from || t.id]) || {};
+  return (t.kind === 'blank' ? [] : clipList(kindOf(p), t.p)).filter(x => (!x.need || f.has(x.need)) && (main || x.moi))
+    .map(({ mau, moi, ...x }) => ({ ...x, grp: x.id.slice(0, 2), need: x.need || '', near: 0, imgs: [...new Set(mau.flatMap(k => (sm.shots || {})[k] || []))].slice(0, 2) }))
+    .map(x => x.imgs.length || t.p !== 2 || !sm.cover ? x : { ...x, imgs: [sm.cover] });
+}
+
 // Tấm nào chỉ hiện khi sản phẩm có chi tiết tương ứng
 function needOf(id, t) {
   if (t.p === 2) return '';
@@ -135,8 +197,8 @@ function baseShots(p, colorName = '', main = false) {
   // vài mã có màu khác nhau về túi, web ghi ngay trong tên màu
   if (/có túi sau/i.test(colorName)) f.add('tuiSau');
   if (/không túi 2 bên/i.test(colorName)) f.delete('tuiBen');
-  const s = t.kind === 'blank' ? [] : t.p === 2 ? ITEM_SHOTS() : t.p ? pantsShots(p, kind, f) : topShots(p, kind, f);
-  if (main && t.kind !== 'blank') s.push({ ...OUT.R02 }, { ...OUT.G02 });
+  const s = t.kind === 'blank' ? [] : t.p === 2 ? ITEM_SHOTS().filter(x => kind !== 'lot' || !/^(A04|R01)$/.test(x.id)) : t.p ? pantsShots(p, kind, f) : topShots(p, kind, f);
+  if (main && t.kind !== 'blank' && kind !== 'lot') s.push({ ...OUT.R02 }, { ...OUT.G02 });
   for (const x of s) { x.grp = /^A/.test(x.id) ? 'A' : /^CT/.test(x.id) ? 'CT' : x.out ? 'O' : 'V'; x.need = needOf(x.id, t); const sm = (typeof SAMPLES === 'object' && SAMPLES[t.from || t.id]) || {}; x.imgs = (sm.shots || {})[x.id] || []; x.near = (sm.near || []).includes(x.id) ? 1 : 0; }
   return s;
 }
@@ -145,35 +207,38 @@ function baseShots(p, colorName = '', main = false) {
 // Phạm vi là một loại (vd "sn"), hoặc "quan", "ao" cho mọi quần, mọi áo.
 const ANGLES = new Map();
 const GRPS = { A: 'Ảnh chuẩn', CT: 'Ảnh chi tiết', V: 'Vận động trong studio', O: 'Bối cảnh thật' };
-const EDITABLE = ['n', 'khung', 'may', 'dang', 'see', 'chu', 'so', 'imgs', 'wb', 'off'];
+const VGRPS = { QM: 'Mở đầu và kết', QT: 'Toàn thân', QC: 'Quay chi tiết', QV: 'Vận động trong studio', QO: 'Bối cảnh thật' };
+const baseOf = (p, colorName, main, clip) => clip ? baseClips(p, main) : baseShots(p, colorName, main);
+const EDITABLE = ['n', 'khung', 'may', 'dang', 'see', 'chu', 'so', 'link', 'imgs', 'wb', 'off'];
 const wideOf = tid => ['ao', 'quan', 'khac'][TYPE[tid].p];
 
-// Loại đồ do team thêm hoặc đổi tên. doc: {id, n, w: 0 nam | 1 nữ | 2 phụ kiện, from, img, off}
+// Loại đồ do team thêm, đổi tên, đổi chỗ hoặc xoá. doc: {id, n, w: 0 nam | 1 nữ | 2 phụ kiện, from, img, off, o: vị trí}
 function registerTypes(docs) {
   TYPES.length = 0; for (const k in TYPE) delete TYPE[k];
   const by = Object.fromEntries(docs.map(d => [d.id, d]));
-  for (const b of BUILTIN) TYPES.push({ ...b, ...(by[b.id] ? { n: by[b.id].n || b.n, img: by[b.id].img || '' } : {}) });
+  for (const b of BUILTIN) TYPES.push({ ...b, ...(by[b.id] ? { n: by[b.id].n || b.n, img: by[b.id].img || '', off: by[b.id].off ? 1 : 0, o: by[b.id].o } : {}) });
   for (const d of docs) if (!BUILTIN.some(b => b.id === d.id)) {
     const b = BUILTIN.find(x => x.id === d.from);
-    TYPES.push({ id: d.id, n: d.n || 'Chưa đặt tên', w: d.w, p: b ? b.p : 2, kind: b ? b.kind : d.from === 'trong' ? 'blank' : 'item', from: b ? b.id : '', img: d.img || '', custom: 1, off: d.off || 0 });
+    TYPES.push({ id: d.id, n: d.n || 'Chưa đặt tên', w: d.w, p: b ? b.p : 2, kind: b ? b.kind : d.from === 'trong' ? 'blank' : 'item', from: b ? b.from || b.id : '', img: d.img || '', custom: 1, off: d.off ? 1 : 0, o: d.o });
   }
-  for (const t of TYPES) TYPE[t.id] = t;
+  TYPES.forEach((t, i) => { TYPE[t.id] = t; if (!Number.isFinite(t.o)) t.o = (i + 1) * 1000; });
 }
+registerTypes([]);
 const angleKey = (scope, id) => scope + '_' + id;
 const layer = (shot, doc) => { if (!doc) return shot; const o = { ...shot }; for (const k of EDITABLE) if (doc[k] !== undefined) o[k] = doc[k]; return o; };
 
-// Danh sách tấm cho một màu của một mã, đã áp chỉnh sửa. all: giữ cả tấm đang ẩn.
-function shotsFor(p, colorName = '', main = false, all = false) {
+// Danh sách tấm (hoặc cảnh quay nếu clip) cho một màu của một mã, đã áp chỉnh sửa. all: giữ cả tấm đã xoá.
+function shotsFor(p, colorName = '', main = false, all = false, clip = false) {
   const f = new Set(p.f || []), scopes = [wideOf(p.t), p.t];
-  let s = baseShots(p, colorName, main).map(x => scopes.reduce((a, sc) => layer(a, ANGLES.get(angleKey(sc, x.id))), x));
-  for (const d of ANGLES.values()) if (d.neu && scopes.includes(d.sc) && (!d.need || f.has(d.need)) && (d.grp !== 'O' || main)) {
+  let s = baseOf(p, colorName, main, clip).map(x => scopes.reduce((a, sc) => layer(a, ANGLES.get(angleKey(sc, x.id))), x));
+  for (const d of ANGLES.values()) if (d.neu && isClip(d.id) === !!clip && scopes.includes(d.sc) && (!d.need || f.has(d.need)) && (main || !MAIN_ONLY.test(d.grp))) {
     if (d.sc !== p.t && (ANGLES.get(angleKey(p.t, d.id)) || {}).neu) continue; // loại này có bản riêng cùng mã
-    let x = layer({ id: d.id, grp: d.grp, need: d.need || '', set: d.grp === 'A' ? ['fullA', 'fullQ', 'crop'][TYPE[p.t].p] : d.grp === 'CT' ? 'det' : d.grp === 'V' ? 'move' : 'run', neu: 1, sc: d.sc }, d);
+    let x = layer({ id: d.id, grp: d.grp, need: d.need || '', set: d.grp === 'A' ? ['fullA', 'fullQ', 'crop'][TYPE[p.t].p] : d.grp === 'CT' ? 'det' : d.grp === 'V' ? 'move' : NEW_SET[d.grp] || 'run', neu: 1, sc: d.sc }, d);
     if (d.sc !== p.t) x = layer(x, ANGLES.get(angleKey(p.t, d.id)));
     s.push(x);
   }
   if (!all) s = s.filter(x => !x.off);
-  const g = Object.keys(GRPS); return s.map((x, i) => [x, i]).sort((a, b) => g.indexOf(a[0].grp) - g.indexOf(b[0].grp) || a[1] - b[1]).map(x => x[0]);
+  const g = Object.keys(clip ? VGRPS : GRPS); return s.map((x, i) => [x, i]).sort((a, b) => g.indexOf(a[0].grp) - g.indexOf(b[0].grp) || a[1] - b[1]).map(x => x[0]);
 }
 
 // Thứ tự lên web: màu chính tối đa 10 tấm, màu còn lại 3 tấm. A01 luôn là ảnh đại diện.
@@ -192,7 +257,7 @@ function webOrder(p, shots, main) {
 }
 
 const slug = s => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').replace(/[^A-Za-z0-9]/g, '').toUpperCase();
-const fileName = (code, sl, id) => `WA_${code}_${sl}_${id}.jpg`;
+const fileName = (code, sl, id) => `WA_${code}_${sl}_${id}.${isClip(id) ? 'mp4' : 'jpg'}`;
 
 // Tên màu tiếng Việt sang mã màu, dùng cho chấm màu khi chưa có ảnh
 const HUES = [[/7 màu/i, '#1b1c1f'], [/cờ đỏ|đỏ đô/i, '#9c1f2e'], [/đỏ cam/i, '#e5532d'], [/đỏ pastel/i, '#e07b78'], [/^đỏ/i, '#d32b2f'], [/ruốc/i, '#8f3f5b'], [/hồng/i, '#e8638f'], [/vàng/i, '#f2c230'], [/^cam/i, '#f0762a'], [/be\b|beige/i, '#d9c7a8'], [/nâu/i, '#6d4a3a'], [/tím/i, '#7a55b8'],
